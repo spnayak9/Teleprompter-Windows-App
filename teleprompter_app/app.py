@@ -235,8 +235,15 @@ class TeleprompterController(QObject):
         )
 
     def _refresh_microphones(self):
-        devices = self.mic_manager.list_input_devices()
-        selected = self.settings.microphone_index
+        probed_rates = {
+            rate
+            for audio_input in self.system_profile.audio_inputs
+            for _channels, _bits, rate in audio_input.formats
+        }
+        devices = self.mic_manager.list_input_devices(probed_rates)
+        selected = self.settings.highlight_microphone_index
+        if selected < 0:
+            selected = self.settings.microphone_index
         self.window.set_microphones(devices, selected if selected >= 0 else None)
 
     @Slot(str, str)
@@ -338,11 +345,9 @@ class TeleprompterController(QObject):
         self.window.highlight_word(-1)
 
     def _on_recognition_result(self, result: RecognitionResult):
-        # Only process if timing mode allows speech influence
-        if self.settings.subtitle_timing_mode not in (SubtitleTimingMode.SPEECH, SubtitleTimingMode.SPEECH_ASSISTED):
-            return
-
-        # 0. Respect partial matching preference
+        # Starting the recognizer explicitly enables live highlighting in every
+        # subtitle timing mode. Timing mode still controls recording/subtitles.
+        # Respect partial matching preference.
         if not self.settings.speech_partial_matching and not result.is_final:
             return
 
@@ -398,7 +403,8 @@ class TeleprompterController(QObject):
             if mode != SubtitleTimingMode.AUTO:
                 return
         elif source == "speech":
-            if mode not in (SubtitleTimingMode.SPEECH, SubtitleTimingMode.SPEECH_ASSISTED):
+            # Speech is allowed whenever the user explicitly started listening.
+            if not self.recognizer or not self.recognizer.is_running:
                 return
         else:
             # Unknown source

@@ -57,9 +57,66 @@ class MediaToolTests(unittest.TestCase):
             self.assertEqual(media_tools.resolve_media_tool("ffprobe"), str(probe))
 
     def test_missing_tool_has_actionable_error(self):
-        with patch.object(media_tools.shutil, "which", return_value=None):
+        with patch.object(media_tools.shutil, "which", return_value=None), patch.object(
+            media_tools, "_find_with_windows_where", return_value=None
+        ):
             with self.assertRaisesRegex(media_tools.MediaToolNotFoundError, "FFMPEG_PATH"):
                 media_tools.resolve_media_tool("ffmpeg")
+
+    def test_windows_where_finds_ffmpeg_on_path(self):
+        completed = media_tools.subprocess.CompletedProcess(
+            ["where.exe", "ffmpeg"], 0, stdout=f'"{self.binary}"\n', stderr=""
+        )
+        with patch.object(media_tools.os, "name", "nt"), patch.object(
+            media_tools.subprocess, "run", return_value=completed
+        ), patch.object(media_tools.Path, "is_file", return_value=True):
+            found = media_tools._find_with_windows_where("ffmpeg")
+
+        self.assertEqual(found, str(self.binary.resolve()))
+
+    def test_resolver_uses_windows_where_after_path_lookup(self):
+        with patch.object(media_tools.shutil, "which", return_value=None), patch.object(
+            media_tools, "_find_with_windows_where", return_value=str(self.binary)
+        ) as where:
+            found = media_tools.resolve_media_tool("ffmpeg")
+
+        self.assertEqual(found, str(self.binary))
+        where.assert_called_once_with("ffmpeg")
+
+    def test_ffmpeg_check_returns_path_when_installed(self):
+        with patch.object(media_tools, "resolve_media_tool", return_value=str(self.binary)) as resolve:
+            result = media_tools.check_ffmpeg_installation("Windows")
+
+        self.assertEqual(result, str(self.binary))
+        self.assertEqual(os.environ["FFMPEG_PATH"], str(self.binary))
+        resolve.assert_called_once_with("ffmpeg")
+
+    def test_ffmpeg_check_detects_windows_and_instructs_user(self):
+        with patch.object(media_tools.platform, "system", return_value="Windows"), patch.object(
+            media_tools, "resolve_media_tool", side_effect=media_tools.MediaToolNotFoundError("missing")
+        ):
+            with self.assertRaises(media_tools.MediaToolNotFoundError) as raised:
+                media_tools.check_ffmpeg_installation()
+
+        message = str(raised.exception)
+        self.assertIn("not found on Windows", message)
+        self.assertIn("FFMPEG_PATH", message)
+        self.assertIn("tools/ffmpeg/bin/", message)
+
+    def test_ffmpeg_check_gives_linux_install_command(self):
+        with patch.object(
+            media_tools, "resolve_media_tool", side_effect=media_tools.MediaToolNotFoundError("missing")
+        ):
+            with self.assertRaisesRegex(media_tools.MediaToolNotFoundError, "sudo apt install ffmpeg"):
+                media_tools.check_ffmpeg_installation("Linux")
+
+    def test_ffmpeg_check_always_runs_finally_block(self):
+        with patch.object(media_tools, "resolve_media_tool", return_value=str(self.binary)), patch.object(
+            media_tools.logger, "debug"
+        ) as debug:
+            media_tools.check_ffmpeg_installation("Windows")
+
+        debug.assert_called_once_with("Completed FFmpeg prerequisite check on %s", "Windows")
 
     def test_startup_reports_missing_tool_without_constructing_controller(self):
         from teleprompter_app import main
@@ -67,7 +124,7 @@ class MediaToolTests(unittest.TestCase):
         with patch.object(main, "QApplication"), patch.object(main, "QMessageBox") as box, patch.object(
             main, "TeleprompterController"
         ) as controller, patch.object(
-            main, "resolve_media_tool", side_effect=media_tools.MediaToolNotFoundError("Install FFmpeg")
+            main, "check_ffmpeg_installation", side_effect=media_tools.MediaToolNotFoundError("Install FFmpeg")
         ):
             self.assertEqual(main.main(), 1)
             controller.assert_not_called()

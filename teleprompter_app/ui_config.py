@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QDoubleSpinBox,
     QTabWidget,
@@ -139,6 +140,7 @@ class ConfigDialog(QDialog):
         self._build_ui()
         self._populate_from_profile()
         self._restore_settings()
+        self._fit_to_screen()
 
     def _build_ui(self) -> None:
         self.tabs = QTabWidget(self)
@@ -148,10 +150,10 @@ class ConfigDialog(QDialog):
         self.output_tab = QWidget()
         self.subtitle_tab = QWidget()
 
-        self.tabs.addTab(self.device_tab, "Device")
-        self.tabs.addTab(self.video_tab, "Video")
-        self.tabs.addTab(self.output_tab, "Output")
-        self.tabs.addTab(self.subtitle_tab, "Subtitles")
+        self.device_scroll = self._add_scrollable_tab(self.device_tab, "Device")
+        self.video_scroll = self._add_scrollable_tab(self.video_tab, "Video")
+        self.output_scroll = self._add_scrollable_tab(self.output_tab, "Output")
+        self.subtitle_scroll = self._add_scrollable_tab(self.subtitle_tab, "Subtitles")
 
         self._build_device_tab()
         self._build_video_tab()
@@ -166,8 +168,28 @@ class ConfigDialog(QDialog):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.tabs)
-        layout.addWidget(self.save_btn)
-        layout.addWidget(self.cancel_btn)
+        button_layout = QHBoxLayout()
+        button_layout.addStretch(1)
+        button_layout.addWidget(self.save_btn)
+        button_layout.addWidget(self.cancel_btn)
+        layout.addLayout(button_layout)
+
+    def _add_scrollable_tab(self, content: QWidget, title: str) -> QScrollArea:
+        """Add tab content inside a vertical scroll viewport."""
+        scroll = QScrollArea(self.tabs)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(content)
+        self.tabs.addTab(scroll, title)
+        return scroll
+
+    def _fit_to_screen(self) -> None:
+        """Choose a useful initial size without exceeding the current screen."""
+        available = self.screen().availableGeometry()
+        width = min(900, max(560, int(available.width() * 0.85)))
+        height = min(720, max(420, int(available.height() * 0.85)))
+        self.resize(width, height)
 
     def _build_device_tab(self) -> None:
         form = QFormLayout(self.device_tab)

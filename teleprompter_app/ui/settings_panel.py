@@ -26,8 +26,6 @@ from PySide6.QtWidgets import (
 
 from teleprompter_app.audio.mic_manager import MicrophoneDevice
 from teleprompter_app.core.parser import InputType
-from teleprompter_app.recording.audio_config import RecordingFormat
-from teleprompter_app.recording.audio_config import SUPPORTED_SAMPLE_RATES, BitDepth, ChannelMode
 from teleprompter_app.utils.config import AppSettings
 from pathlib import Path
 
@@ -106,6 +104,7 @@ class SettingsPanel(QWidget):
         audio_group = QGroupBox("Audio")
         audio_form = QFormLayout(audio_group)
         self.microphone = QComboBox()
+        self.speech_sample_rate = QComboBox()
         self.refresh_mics = QPushButton("Refresh")
         mic_row = QHBoxLayout()
         mic_row.addWidget(self.microphone, 1)
@@ -118,7 +117,8 @@ class SettingsPanel(QWidget):
         model_row.addWidget(self.model_path, 1)
         model_row.addWidget(self.browse_model)
 
-        audio_form.addRow("Microphone", mic_row)
+        audio_form.addRow("Listening microphone", mic_row)
+        audio_form.addRow("Listening sample rate", self.speech_sample_rate)
         audio_form.addRow("Vosk model", model_row)
 
         # Project group
@@ -159,6 +159,7 @@ class SettingsPanel(QWidget):
         self.scroll_speed.valueChanged.connect(lambda _value: self._emit_settings())
         self.input_mode.currentIndexChanged.connect(lambda _index: self._emit_settings())
         self.microphone.currentIndexChanged.connect(lambda _index: self._emit_settings())
+        self.speech_sample_rate.currentIndexChanged.connect(lambda _index: self._emit_settings())
 
         self.microphone.currentIndexChanged.connect(lambda _index: self._on_microphone_selection_changed())
         self.model_path.editingFinished.connect(self._emit_settings)
@@ -203,13 +204,13 @@ class SettingsPanel(QWidget):
                 self.microphone.addItem(device.label, device.index)
             selected = self.microphone.findData(selected_index)
             self.microphone.setCurrentIndex(selected if selected >= 0 else 0)
-            # Update recording option controls based on the selected device
+            # Populate only rates verified for the selected device.
             cur_index = self.microphone.currentIndex()
             if cur_index >= 0:
                 device_index = self.microphone.currentData()
                 for dev in devices:
                     if dev.index == device_index:
-                        self._update_recording_options_for_device(dev)
+                        self._update_speech_rates_for_device(dev)
                         break
         self._building = False
 
@@ -222,70 +223,28 @@ class SettingsPanel(QWidget):
         device_index = self.microphone.currentData()
         for dev in getattr(self, "_devices", []):
             if dev.index == device_index:
-                self._update_recording_options_for_device(dev)
+                self._update_speech_rates_for_device(dev)
                 break
 
-    def _update_recording_options_for_device(self, device: MicrophoneDevice) -> None:
-        """Probe a device and populate sample rate / bit depth / channel controls.
-
-        This attempts to use sounddevice.check_input_settings to validate common
-        combinations. If sounddevice is unavailable or probing fails, fall back
-        to reasonable defaults derived from the device's reported properties.
-        """
-        # Build candidate options
-        sample_rates = list(SUPPORTED_SAMPLE_RATES)
-        bit_depths = [int(BitDepth.PCM_16), int(BitDepth.PCM_24)]
-        channels = [1]
-        if device.max_input_channels >= 2:
-            channels.append(2)
-
-        # Try probing with sounddevice where possible (non-blocking checks)
-        try:
-            import sounddevice as sd
-
-            available_rates: list[int] = []
-            for rate in sample_rates:
-                try:
-                    sd.check_input_settings(device=device.index, samplerate=rate, channels=1)
-                    available_rates.append(rate)
-                except Exception:
-                    # try stereo if mono failed but device supports stereo
-                    if device.max_input_channels >= 2:
-                        try:
-                            sd.check_input_settings(device=device.index, samplerate=rate, channels=2)
-                            available_rates.append(rate)
-                        except Exception:
-                            pass
-
-            if available_rates:
-                sample_rates = sorted(set(available_rates), reverse=True)
-
-            # Bit depth probing
-            available_bits: list[int] = []
-            for bit in bit_depths:
-                dtype = "int24" if bit == 24 else "int16"
-                try:
-                    sd.check_input_settings(device=device.index, samplerate=sample_rates[0], channels=1, dtype=dtype)
-                    available_bits.append(bit)
-                except Exception:
-                    # try stereo if mono fails
-                    if device.max_input_channels >= 2:
-                        try:
-                            sd.check_input_settings(device=device.index, samplerate=sample_rates[0], channels=2, dtype=dtype)
-                            available_bits.append(bit)
-                        except Exception:
-                            pass
-
-            if available_bits:
-                bit_depths = available_bits
-        except Exception:
-            # If probing fails, fall back to device defaults
-            sample_rates = [device.default_sample_rate] + [r for r in sample_rates if r != device.default_sample_rate]
-
-        # Store probe results for potential use by other components
-        self._probe_supported_sample_rates = sample_rates
-        self._probe_supported_bit_depths = bit_depths
-        self._probe_supported_channels = channels
+    def _update_speech_rates_for_device(self, device: MicrophoneDevice) -> None:
+        """Populate the speech-rate selector from this device's probe results."""
+        selected_rate = self.settings.speech_sample_rate
+        rates = device.supported_sample_rates
+        self._building = True
+        self.speech_sample_rate.clear()
+        for rate in rates:
+            self.speech_sample_rate.addItem(f"{rate} Hz", rate)
+        if rates:
+            selected = self.speech_sample_rate.findData(selected_rate)
+            if selected < 0:
+                selected = self.speech_sample_rate.findData(device.default_sample_rate)
+            self.speech_sample_rate.setCurrentIndex(selected if selected >= 0 else 0)
+            self.speech_sample_rate.setEnabled(True)
+        else:
+            self.speech_sample_rate.addItem("No verified rates", -1)
+            self.speech_sample_rate.setEnabled(False)
+        self._building = False
+        self._emit_settings()
 
     def set_listening(self, listening: bool) -> None:
         self.start_button.setEnabled(not listening)
@@ -321,6 +280,7 @@ class SettingsPanel(QWidget):
         if self._building:
             return
         microphone_index = self.microphone.currentData()
+        speech_sample_rate = self.speech_sample_rate.currentData()
         self.settings_changed.emit(
             {
                 "font_family": self.font_family.currentFont().family(),
@@ -333,6 +293,8 @@ class SettingsPanel(QWidget):
                 "scroll_speed": self.scroll_speed.value(),
                 "input_mode": self.current_input_mode(),
                 "microphone_index": int(microphone_index) if microphone_index is not None else -1,
+                "highlight_microphone_index": int(microphone_index) if microphone_index is not None else -1,
+                "speech_sample_rate": int(speech_sample_rate) if speech_sample_rate and speech_sample_rate > 0 else self.settings.speech_sample_rate,
                 "vosk_model_path": self.model_path.text().strip(),
                 "output_dir": self.recording_dir.text().strip(),
             }

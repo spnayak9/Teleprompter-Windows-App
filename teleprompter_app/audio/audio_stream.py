@@ -151,7 +151,9 @@ class AudioStream:
         )
 
     def _sample_rate_candidates(self, default_rate: int) -> list[int]:
-        candidates = [self.sample_rate, default_rate, 48000, 44100, 32000, 16000]
+        # The requested rate was selected from device probe results. Retain only
+        # the device-reported default as a runtime fallback if its state changed.
+        candidates = [self.sample_rate, default_rate]
         unique: list[int] = []
         for candidate in candidates:
             if candidate > 0 and candidate not in unique:

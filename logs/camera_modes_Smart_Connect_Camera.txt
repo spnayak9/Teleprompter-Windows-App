@@ -1,0 +1,5 @@
+
+[in#0 @ 0000028232df1800] DirectShow video device options (from video devices)
+[in#0 @ 0000028232df1800]  Pin "Capture" (alternative pin name "Capture")
+[in#0 @ 0000028232df1800]   pixel_format=yuyv422  min s=1280x720 fps=29.97 max s=1280x720 fps=29.97
+Error opening input file video=Smart Connect Camera.

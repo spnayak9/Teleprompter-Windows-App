@@ -4,14 +4,83 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import logging
+import platform
 import shutil
+import subprocess
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+logger = logging.getLogger(__name__)
 
 
 class MediaToolNotFoundError(RuntimeError):
     """A required external executable could not be located."""
+
+
+def ffmpeg_installation_instructions(system_name: str) -> str:
+    """Return concise FFmpeg setup instructions for the detected OS."""
+    normalized = system_name.strip().lower()
+    if normalized == "windows":
+        return (
+            "Install FFmpeg from https://ffmpeg.org/download.html, then add its "
+            "bin folder to PATH, set FFMPEG_PATH to ffmpeg.exe, or place the "
+            "executables in tools/ffmpeg/bin/."
+        )
+    if normalized == "darwin":
+        return "Install FFmpeg on macOS with `brew install ffmpeg`, then restart the app."
+    if normalized == "linux":
+        return (
+            "Install FFmpeg with your package manager (for example, "
+            "`sudo apt install ffmpeg` or `sudo dnf install ffmpeg`), then restart the app."
+        )
+    return (
+        "Install FFmpeg from https://ffmpeg.org/download.html, ensure `ffmpeg` is on PATH, "
+        "then restart the app."
+    )
+
+
+def check_ffmpeg_installation(system_name: str | None = None) -> str:
+    """Detect the OS and return the FFmpeg path, or raise actionable guidance."""
+    detected_os = system_name or platform.system() or "Unknown"
+    try:
+        ffmpeg_path = resolve_media_tool("ffmpeg")
+    except MediaToolNotFoundError as exc:
+        instructions = ffmpeg_installation_instructions(detected_os)
+        raise MediaToolNotFoundError(
+            f"FFmpeg is required but was not found on {detected_os}.\n\n{instructions}\n\nDetails: {exc}"
+        ) from exc
+    else:
+        # Make the detected executable authoritative for system probing,
+        # preview, and recording commands created later in the application.
+        os.environ["FFMPEG_PATH"] = ffmpeg_path
+        return ffmpeg_path
+    finally:
+        logger.debug("Completed FFmpeg prerequisite check on %s", detected_os)
+
+
+def _find_with_windows_where(name: str) -> str | None:
+    """Return the first executable reported by Windows ``where.exe``."""
+    if os.name != "nt":
+        return None
+    try:
+        completed = subprocess.run(
+            ["where.exe", name],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    for line in completed.stdout.splitlines():
+        candidate = Path(line.strip().strip('"'))
+        if candidate.is_file():
+            return str(candidate.resolve())
+    return None
 
 
 def resolve_media_tool(name: str, executable: str | None = None) -> str:
@@ -50,6 +119,9 @@ def resolve_media_tool(name: str, executable: str | None = None) -> str:
     found = shutil.which(name)
     if found:
         return str(Path(found).resolve())
+    found = _find_with_windows_where(name)
+    if found:
+        return found
     raise MediaToolNotFoundError(
         f"{name} was not found. Install/extract the FFmpeg Windows binaries "
         f"and set {env_name} to the full path of {name}.exe, add their bin "

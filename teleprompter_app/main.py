@@ -13,7 +13,7 @@ if __package__ in {None, ""}:
 
 from teleprompter_app.app import TeleprompterController
 from teleprompter_app.utils.logger import configure_logging
-from teleprompter_app.utils.media_tools import MediaToolNotFoundError, resolve_media_tool
+from teleprompter_app.utils.media_tools import MediaToolNotFoundError, check_ffmpeg_installation
 
 
 def main() -> int:
@@ -25,7 +25,7 @@ def main() -> int:
     qt_app.setOrganizationName("Teleprompter App")
 
     try:
-        resolve_media_tool("ffmpeg")
+        check_ffmpeg_installation()
         controller = TeleprompterController(qt_app)
     except MediaToolNotFoundError as exc:
         logging.getLogger(__name__).error("Media tool setup required: %s", exc)

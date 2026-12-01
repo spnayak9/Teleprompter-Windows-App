@@ -1,0 +1,75 @@
+"""Microphone capability probing and speech-rate UI regressions."""
+
+import os
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+
+from teleprompter_app.audio.mic_manager import MicrophoneDevice, MicrophoneManager
+from teleprompter_app.ui.settings_panel import SettingsPanel
+from teleprompter_app.utils.config import AppSettings
+
+
+class FakeSoundDevice:
+    def query_hostapis(self):
+        return [{"name": "Test API"}]
+
+    def query_devices(self):
+        return [
+            {
+                "name": "Test microphone",
+                "hostapi": 0,
+                "max_input_channels": 1,
+                "default_samplerate": 48000,
+            }
+        ]
+
+    def check_input_settings(self, **kwargs):
+        if kwargs["samplerate"] not in {8000, 48000}:
+            raise ValueError("unsupported")
+
+
+class MicrophoneProbeTests(unittest.TestCase):
+    def test_only_successfully_probed_rates_are_returned(self):
+        fake = FakeSoundDevice()
+        with patch.dict(sys.modules, {"sounddevice": fake}):
+            devices = MicrophoneManager().list_input_devices({8000, 16000, 44100})
+
+        self.assertEqual(len(devices), 1)
+        # 48000 comes from the device report; 8000 comes from the system probe.
+        self.assertEqual(devices[0].supported_sample_rates, (8000, 48000))
+
+
+class MicrophoneRateUiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_selected_device_controls_visible_probe_rates(self):
+        panel = SettingsPanel(AppSettings(speech_sample_rate=8000))
+        device = MicrophoneDevice(
+            4,
+            "Test microphone",
+            "Test API",
+            1,
+            48000,
+            (8000, 16000, 48000),
+        )
+
+        panel.set_microphones([device], selected_index=4)
+
+        self.assertEqual(panel.microphone.currentData(), 4)
+        self.assertEqual(panel.speech_sample_rate.currentData(), 8000)
+        self.assertEqual(
+            [panel.speech_sample_rate.itemData(i) for i in range(panel.speech_sample_rate.count())],
+            [8000, 16000, 48000],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
