@@ -1,0 +1,30 @@
+PySide6>=6.6
+beautifulsoup4>=4.12
+markdown>=3.5
+sounddevice>=0.4.6
+vosk>=0.3.45
+rapidfuzz>=3.6
+numpy>=1.24
+soundfile>=0.12
+# Core system profiling
+psutil==5.9.8
+py-cpuinfo==9.0.0
+
+
+
+# GPU detection (fallback, WMI is primary)
+gputil
+
+# Required for camera discovery and preview
+opencv-python
+
+# Optional: FFmpeg wrapper (not required, subprocess used)
+ffmpeg-python
+
+# Windows system queries (optional enhancement)
+pywin32
+
+# Optional: JSON export / structured output
+orjson
+
+audioop-lts; python_version >= "3.13"
