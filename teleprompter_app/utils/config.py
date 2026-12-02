@@ -48,25 +48,25 @@ class AppSettings:
     
     # Speech-Driven Highlighting
     highlight_microphone_index: int = -1
-    speech_debounce_ms: int = 300
-    speech_window_size: int = 15
+    speech_debounce_ms: int = 100
+    speech_window_size: int = 2
     speech_fuzzy_threshold: int = 2
     speech_partial_matching: bool = True
     speech_grammar_enabled: bool = True
-    speech_filler_words: str = "[um], [uh], the, a, and"
-    speech_sample_rate: int = 16000
-    speech_block_size: int = 1024
+    speech_filler_words: str = "[um], [uh], the, a, and, or, of, an"
+    speech_sample_rate: int = 8000
+    speech_block_size: int = 128
     
     # High-Performance Recognition Controls
-    speech_preset: str = HighlightPreset.BALANCED.value
+    speech_preset: str = HighlightPreset.TURBO.value
     speech_model_type: str = "small" # small, large
-    speech_language: str = "en-us" # en-us, hi, en-in, etc.
+    speech_language: str = "en-in" # en-us, hi, en-in, etc.
     
-    speech_beam: float = 13.0
-    speech_max_active: int = 7000
-    speech_instant_match: bool = False
-    speech_lookahead: int = 20
-    speech_phrase_match_min: int = 1 # Number of words for a match
+    speech_beam: float = 3.0
+    speech_max_active: int = 300
+    speech_instant_match: bool = True
+    speech_lookahead: int = 5
+    speech_phrase_match_min: int = 2 # Number of words for a match
     
     # Shortcuts
     shortcut_next_word: str = "Right,Space"
@@ -112,9 +112,10 @@ class AppSettings:
     preview_enabled_during_recording: bool = True
     
     # Subtitles
+    subtitle_preset: str = "effective_detection"
     subtitle_source: str = "script"  # script | voice
-    subtitle_mode: str = "both"     # phrase | word | both
-    subtitle_timing_mode: SubtitleTimingMode = SubtitleTimingMode.MANUAL
+    subtitle_mode: str = "word"     # phrase | word | both
+    subtitle_timing_mode: SubtitleTimingMode = SubtitleTimingMode.SPEECH_ASSISTED
     words_per_minute: int = 150
     
     # Recorder - Performance

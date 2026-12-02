@@ -1,6 +1,6 @@
 
-[in#0 @ 0000029c94df24c0] DirectShow video device options (from video devices)
-[in#0 @ 0000029c94df24c0]  Pin "Output0" (alternative pin name "Output0")
-[in#0 @ 0000029c94df24c0]   pixel_format=yuyv422  min s=1280x720 fps=30 max s=1280x720 fps=30
-[in#0 @ 0000029c94df24c0]   pixel_format=nv12  min s=1280x720 fps=30 max s=1280x720 fps=30
+[in#0 @ 000001e71da42d80] DirectShow video device options (from video devices)
+[in#0 @ 000001e71da42d80]  Pin "Output0" (alternative pin name "Output0")
+[in#0 @ 000001e71da42d80]   pixel_format=yuyv422  min s=1280x720 fps=30 max s=1280x720 fps=30
+[in#0 @ 000001e71da42d80]   pixel_format=nv12  min s=1280x720 fps=30 max s=1280x720 fps=30
 Error opening input file video=OPPO A5 2020 (Windows Virtual Camera).

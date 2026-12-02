@@ -119,6 +119,106 @@ PRESETS = {
 }
 
 
+SUBTITLE_PRESETS = {
+    "effective_detection": {
+        "label": "Effective Detection (Default)",
+        "description": "Low-latency en-IN settings captured from the proven detection configuration.",
+        "subtitle_source": "script",
+        "subtitle_mode": "word",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH_ASSISTED,
+        "speech_partial_matching": True,
+        "speech_grammar_enabled": True,
+        "speech_debounce_ms": 100,
+        "speech_window_size": 2,
+        "speech_fuzzy_threshold": 2,
+        "speech_preset": "turbo",
+        "speech_language": "en-in",
+        "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
+        "speech_sample_rate": 8000,
+        "speech_block_size": 128,
+        "speech_instant_match": True,
+        "speech_beam": 3.0,
+        "speech_max_active": 300,
+        "speech_phrase_match_min": 2,
+        "speech_lookahead": 5,
+    },
+    "fast_response": {
+        "label": "Fast Response",
+        "description": "Prioritizes immediate highlighting with a small search window.",
+        "subtitle_source": "script",
+        "subtitle_mode": "word",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH_ASSISTED,
+        "speech_partial_matching": True,
+        "speech_grammar_enabled": True,
+        "speech_debounce_ms": 50,
+        "speech_window_size": 8,
+        "speech_fuzzy_threshold": 1,
+        "speech_preset": "turbo",
+        "speech_language": "en-us",
+        "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
+        "speech_sample_rate": 16000,
+        "speech_block_size": 256,
+        "speech_instant_match": True,
+        "speech_beam": 8.0,
+        "speech_max_active": 3000,
+        "speech_phrase_match_min": 1,
+        "speech_lookahead": 25,
+    },
+    "balanced_tracking": {
+        "label": "Balanced Tracking",
+        "description": "Balances responsiveness and recovery when speech differs slightly from the script.",
+        "subtitle_source": "script",
+        "subtitle_mode": "both",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH_ASSISTED,
+        "speech_partial_matching": True,
+        "speech_grammar_enabled": True,
+        "speech_debounce_ms": 250,
+        "speech_window_size": 15,
+        "speech_fuzzy_threshold": 2,
+        "speech_preset": "balanced",
+        "speech_language": "en-us",
+        "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
+        "speech_sample_rate": 16000,
+        "speech_block_size": 512,
+        "speech_instant_match": False,
+        "speech_beam": 13.0,
+        "speech_max_active": 7000,
+        "speech_phrase_match_min": 1,
+        "speech_lookahead": 20,
+    },
+    "stable_accuracy": {
+        "label": "Stable Accuracy",
+        "description": "Uses a wider search and stricter confirmation to reduce false advances.",
+        "subtitle_source": "script",
+        "subtitle_mode": "both",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH,
+        "speech_partial_matching": True,
+        "speech_grammar_enabled": True,
+        "speech_debounce_ms": 500,
+        "speech_window_size": 30,
+        "speech_fuzzy_threshold": 3,
+        "speech_preset": "stable",
+        "speech_language": "en-us",
+        "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
+        "speech_sample_rate": 16000,
+        "speech_block_size": 1024,
+        "speech_instant_match": False,
+        "speech_beam": 18.0,
+        "speech_max_active": 10000,
+        "speech_phrase_match_min": 2,
+        "speech_lookahead": 15,
+    },
+    "custom": {
+        "label": "Custom",
+        "description": "Manual subtitle and recognition settings.",
+    },
+}
+
+
 class ConfigDialog(QDialog):
     saved = Signal(AppSettings)
     # Emitted whenever this dialog verifies or updates encoder states so the
@@ -137,9 +237,12 @@ class ConfigDialog(QDialog):
         self.system_profile = system_profile
         self.manager = ConfigManager(config_path)
         self.settings = self.manager.load()
+        self._loading_settings = True
+        self._applying_subtitle_preset = False
         self._build_ui()
         self._populate_from_profile()
         self._restore_settings()
+        self._loading_settings = False
         self._fit_to_screen()
 
     def _build_ui(self) -> None:
@@ -392,6 +495,13 @@ class ConfigDialog(QDialog):
     def _build_subtitle_tab(self) -> None:
         form = QFormLayout(self.subtitle_tab)
 
+        self.subtitle_preset = QComboBox()
+        for key, preset in SUBTITLE_PRESETS.items():
+            self.subtitle_preset.addItem(preset["label"], key)
+        self.subtitle_preset_description = QLabel()
+        self.subtitle_preset_description.setWordWrap(True)
+        self.subtitle_preset_description.setStyleSheet("color: #666; font-size: 11px;")
+
         self.subtitle_source = QComboBox()
         self.subtitle_source.addItem("Teleprompter Script (Deterministic)", "script")
         self.subtitle_source.addItem("Voice Recognition (Legacy/Disabled)", "voice")
@@ -489,7 +599,10 @@ class ConfigDialog(QDialog):
         self.subtitle_help.setStyleSheet("color: #666; font-size: 11px;")
 
         self.subtitle_timing_mode.currentIndexChanged.connect(self._on_subtitle_timing_changed)
+        self.subtitle_preset.currentIndexChanged.connect(self._on_subtitle_preset_changed)
 
+        form.addRow("Subtitle Preset", self.subtitle_preset)
+        form.addRow("", self.subtitle_preset_description)
         form.addRow("Source", self.subtitle_source)
         form.addRow("Display Mode", self.subtitle_mode)
         form.addRow("Timing Mode", self.subtitle_timing_mode)
@@ -510,6 +623,97 @@ class ConfigDialog(QDialog):
         form.addRow(self.speech_group)
         form.addRow(self.shortcut_group)
         form.addRow(self.subtitle_help)
+
+        tracked_combos = (
+            self.subtitle_mode,
+            self.subtitle_timing_mode,
+            self.speech_preset,
+            self.speech_language,
+            self.speech_model_type,
+            self.speech_rate,
+            self.speech_block,
+        )
+        for combo in tracked_combos:
+            combo.currentIndexChanged.connect(self._mark_subtitle_preset_custom)
+        for checkbox in (self.speech_partial, self.speech_grammar, self.speech_instant):
+            checkbox.toggled.connect(self._mark_subtitle_preset_custom)
+        for spinbox in (
+            self.speech_debounce,
+            self.speech_window,
+            self.speech_fuzzy,
+            self.speech_beam,
+            self.speech_max_active,
+            self.speech_match_min,
+            self.speech_lookahead,
+        ):
+            spinbox.valueChanged.connect(self._mark_subtitle_preset_custom)
+        self.speech_fillers.textEdited.connect(self._mark_subtitle_preset_custom)
+
+    def _on_subtitle_preset_changed(self, _index: int = -1) -> None:
+        key = str(self.subtitle_preset.currentData() or "custom")
+        preset = SUBTITLE_PRESETS.get(key, SUBTITLE_PRESETS["custom"])
+        self.subtitle_preset_description.setText(str(preset["description"]))
+        if key == "custom" or self._loading_settings:
+            return
+
+        self._applying_subtitle_preset = True
+        blockers = [
+            QSignalBlocker(widget)
+            for widget in (
+                self.subtitle_source,
+                self.subtitle_mode,
+                self.subtitle_timing_mode,
+                self.speech_partial,
+                self.speech_grammar,
+                self.speech_debounce,
+                self.speech_window,
+                self.speech_fuzzy,
+                self.speech_preset,
+                self.speech_language,
+                self.speech_model_type,
+                self.speech_fillers,
+                self.speech_rate,
+                self.speech_block,
+                self.speech_instant,
+                self.speech_beam,
+                self.speech_max_active,
+                self.speech_match_min,
+                self.speech_lookahead,
+            )
+        ]
+        try:
+            self._set_combo_by_data(self.subtitle_source, preset["subtitle_source"])
+            self._set_combo_by_data(self.subtitle_mode, preset["subtitle_mode"])
+            self._set_combo_by_data(self.subtitle_timing_mode, preset["subtitle_timing_mode"])
+            self.speech_partial.setChecked(bool(preset["speech_partial_matching"]))
+            self.speech_grammar.setChecked(bool(preset["speech_grammar_enabled"]))
+            self.speech_debounce.setValue(int(preset["speech_debounce_ms"]))
+            self.speech_window.setValue(int(preset["speech_window_size"]))
+            self.speech_fuzzy.setValue(int(preset["speech_fuzzy_threshold"]))
+            self.speech_preset.setCurrentText(str(preset["speech_preset"]).capitalize())
+            self._set_combo_by_data(self.speech_language, preset["speech_language"])
+            self._set_combo_by_data(self.speech_model_type, preset["speech_model_type"])
+            self.speech_fillers.setText(str(preset["speech_filler_words"]))
+            self._set_combo_by_data(self.speech_rate, str(preset["speech_sample_rate"]))
+            self._set_combo_by_data(self.speech_block, str(preset["speech_block_size"]))
+            self.speech_instant.setChecked(bool(preset["speech_instant_match"]))
+            self.speech_beam.setValue(float(preset["speech_beam"]))
+            self.speech_max_active.setValue(int(preset["speech_max_active"]))
+            self.speech_match_min.setValue(int(preset["speech_phrase_match_min"]))
+            self.speech_lookahead.setValue(int(preset["speech_lookahead"]))
+        finally:
+            del blockers
+            self._applying_subtitle_preset = False
+        self._on_subtitle_timing_changed()
+
+    def _mark_subtitle_preset_custom(self, *_args) -> None:
+        if self._loading_settings or self._applying_subtitle_preset:
+            return
+        custom_index = self.subtitle_preset.findData("custom")
+        if custom_index >= 0 and self.subtitle_preset.currentIndex() != custom_index:
+            with QSignalBlocker(self.subtitle_preset):
+                self.subtitle_preset.setCurrentIndex(custom_index)
+            self.subtitle_preset_description.setText(SUBTITLE_PRESETS["custom"]["description"])
 
     def _on_subtitle_timing_changed(self) -> None:
         mode = self.subtitle_timing_mode.currentData()
@@ -868,6 +1072,13 @@ class ConfigDialog(QDialog):
         self._on_audio_codec_changed()
 
         # Subtitles
+        with QSignalBlocker(self.subtitle_preset):
+            self._set_combo_by_data(
+                self.subtitle_preset,
+                getattr(self.settings, "subtitle_preset", "effective_detection"),
+            )
+        preset_key = str(self.subtitle_preset.currentData() or "custom")
+        self.subtitle_preset_description.setText(SUBTITLE_PRESETS[preset_key]["description"])
         self._set_combo_by_data(self.subtitle_source, self.settings.subtitle_source)
         self._set_combo_by_data(self.subtitle_mode, self.settings.subtitle_mode)
         self._set_combo_by_data(self.subtitle_timing_mode, self.settings.subtitle_timing_mode)
@@ -1011,6 +1222,7 @@ class ConfigDialog(QDialog):
             "output_dir": self.output_dir.text().strip(),
 
             # Subtitles
+            "subtitle_preset": self.subtitle_preset.currentData() or "custom",
             "subtitle_source": self.subtitle_source.currentData() or "script",
             "subtitle_mode": self.subtitle_mode.currentData() or "both",
             "subtitle_timing_mode": self.subtitle_timing_mode.currentData() or SubtitleTimingMode.MANUAL,

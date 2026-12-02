@@ -1,104 +1,104 @@
 
-I2026-12-02 21:35:36.667758 (17060) [INFO] [VCAMDS] ffmpeg.exe
-I2026-12-02 21:35:36.669756 (17060) [INFO] [VCAMDS] Creating WndMsg Listener Window
-[in#0 @ 00000228789a5300] DirectShow video device options (from video devices)
-[in#0 @ 00000228789a5300]  Pin "Camera (NVIDIA Broadcast)" (alternative pin name "1")
-I2026-12-02 21:35:36.671759 (17060) [INFO] [VCAMDS] Get number of capabilities
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=3840x2160 fps=0.2 max s=3840x2160 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=3840x2160 fps=0.2 max s=3840x2160 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=3840x2160 fps=0.2 max s=3840x2160 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=2560x1440 fps=0.2 max s=2560x1440 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=2560x1440 fps=0.2 max s=2560x1440 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=2560x1440 fps=0.2 max s=2560x1440 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1920x1080 fps=0.2 max s=1920x1080 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1920x1080 fps=0.2 max s=1920x1080 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=1920x1080 fps=0.2 max s=1920x1080 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1440x1080 fps=0.2 max s=1440x1080 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1440x1080 fps=0.2 max s=1440x1080 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=1440x1080 fps=0.2 max s=1440x1080 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1280x960 fps=0.2 max s=1280x960 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1280x960 fps=0.2 max s=1280x960 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=1280x960 fps=0.2 max s=1280x960 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1280x720 fps=0.2 max s=1280x720 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1280x720 fps=0.2 max s=1280x720 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=1280x720 fps=0.2 max s=1280x720 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1024x768 fps=0.2 max s=1024x768 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1024x768 fps=0.2 max s=1024x768 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=1024x768 fps=0.2 max s=1024x768 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1024x576 fps=0.2 max s=1024x576 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=1024x576 fps=0.2 max s=1024x576 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=1024x576 fps=0.2 max s=1024x576 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=960x720 fps=0.2 max s=960x720 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=960x720 fps=0.2 max s=960x720 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=960x720 fps=0.2 max s=960x720 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=960x540 fps=0.2 max s=960x540 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=960x540 fps=0.2 max s=960x540 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=960x540 fps=0.2 max s=960x540 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=640x480 fps=0.2 max s=640x480 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=640x480 fps=0.2 max s=640x480 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=640x480 fps=0.2 max s=640x480 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=640x360 fps=0.2 max s=640x360 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr0  min s=640x360 fps=0.2 max s=640x360 fps=60.0002
-[in#0 @ 00000228789a5300]   pixel_format=bgr24  min s=640x360 fps=0.2 max s=640x360 fps=60.0002
-I2026-12-02 21:35:36.796052 (17060) [INFO] [VCAMDS] Creating WndMsg Listener Window
-W2026-12-02 21:35:36.797220 (17060) [WARN] [VCAMDS] Failed to register window class
-I2026-12-02 21:35:36.798194 (17060) [INFO] [VCAMDS] Get number of capabilities
-I2026-12-02 21:35:36.798194 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:36.798194 (17060) [INFO] [VCAMDS] Performing initializing sequence
-I2026-12-02 21:35:36.798194 (17060) [INFO] [VCAMDS] Entered Shared Memory Consumer Initialize
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Video data consumption app tracker current process id: 39100
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] NvMxnCltShmConsumer Init kSuccess
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Video data consumption app tracker updating num DLL loaded: Incrementing
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] NvMxnCltShmConsumer Update num apps DLL loaded succeeded
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Initializing streaming output
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Received resolution count: 8
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Supported Resolution [0]: 1280x720 @ 30000/1001
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Supported Resolution [1]: 3840x2160 @ 30000/1001
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Supported Resolution [2]: 2560x1440 @ 30000/1001
-I2026-12-02 21:35:36.799197 (17060) [INFO] [VCAMDS] Supported Resolution [3]: 1920x1080 @ 30000/1001
-I2026-12-02 21:35:36.800197 (17060) [INFO] [VCAMDS] Supported Resolution [4]: 1280x720 @ 60000/1001
-I2026-12-02 21:35:36.800197 (17060) [INFO] [VCAMDS] Supported Resolution [5]: 3840x2160 @ 60000/1001
-I2026-12-02 21:35:36.800197 (17060) [INFO] [VCAMDS] Supported Resolution [6]: 2560x1440 @ 60000/1001
-I2026-12-02 21:35:36.800197 (17060) [INFO] [VCAMDS] Supported Resolution [7]: 1920x1080 @ 60000/1001
-I2026-12-02 21:35:36.800197 (17060) [INFO] [VCAMDS] Querying stream output successful. Params: 1280x720@30000/1001
-I2026-12-02 21:35:36.800197 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:36.800197 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.008796 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Requested to perform initializing sequence
-I2026-12-02 21:35:37.009794 (17060) [INFO] [VCAMDS] Already initialized
-I2026-12-02 21:35:37.012795 (17060) [INFO] [VCAMDS] Destroying parent object
-I2026-12-02 21:35:37.012795 (17060) [INFO] [VCAMDS] Destroying WndMsg Listener Window
-W2026-12-02 21:35:37.012795 (17060) [WARN] [VCAMDS] Window handle is null
-W2026-12-02 21:35:37.013794 (17060) [WARN] [VCAMDS] Failed to unregister window class
-I2026-12-02 21:35:37.013794 (17060) [INFO] [VCAMDS] Video data consumption app tracker updating num DLL loaded: Decrementing
-I2026-12-02 21:35:37.013794 (17060) [INFO] [VCAMDS] NvMxnCltShmConsumer Update num apps DLL loaded succeeded
+I2026-12-02 21:46:13.783984 (42940) [INFO] [VCAMDS] ffmpeg.exe
+I2026-12-02 21:46:13.784983 (42940) [INFO] [VCAMDS] Creating WndMsg Listener Window
+[in#0 @ 000002045daa4940] DirectShow video device options (from video devices)
+[in#0 @ 000002045daa4940]  Pin "Camera (NVIDIA Broadcast)" (alternative pin name "1")
+I2026-12-02 21:46:13.789485 (42940) [INFO] [VCAMDS] Get number of capabilities
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=3840x2160 fps=0.2 max s=3840x2160 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=3840x2160 fps=0.2 max s=3840x2160 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=3840x2160 fps=0.2 max s=3840x2160 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=2560x1440 fps=0.2 max s=2560x1440 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=2560x1440 fps=0.2 max s=2560x1440 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=2560x1440 fps=0.2 max s=2560x1440 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1920x1080 fps=0.2 max s=1920x1080 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1920x1080 fps=0.2 max s=1920x1080 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=1920x1080 fps=0.2 max s=1920x1080 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1440x1080 fps=0.2 max s=1440x1080 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1440x1080 fps=0.2 max s=1440x1080 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=1440x1080 fps=0.2 max s=1440x1080 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1280x960 fps=0.2 max s=1280x960 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1280x960 fps=0.2 max s=1280x960 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=1280x960 fps=0.2 max s=1280x960 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1280x720 fps=0.2 max s=1280x720 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1280x720 fps=0.2 max s=1280x720 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=1280x720 fps=0.2 max s=1280x720 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1024x768 fps=0.2 max s=1024x768 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1024x768 fps=0.2 max s=1024x768 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=1024x768 fps=0.2 max s=1024x768 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1024x576 fps=0.2 max s=1024x576 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=1024x576 fps=0.2 max s=1024x576 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=1024x576 fps=0.2 max s=1024x576 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=960x720 fps=0.2 max s=960x720 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=960x720 fps=0.2 max s=960x720 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=960x720 fps=0.2 max s=960x720 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=960x540 fps=0.2 max s=960x540 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=960x540 fps=0.2 max s=960x540 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=960x540 fps=0.2 max s=960x540 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=640x480 fps=0.2 max s=640x480 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=640x480 fps=0.2 max s=640x480 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=640x480 fps=0.2 max s=640x480 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=640x360 fps=0.2 max s=640x360 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr0  min s=640x360 fps=0.2 max s=640x360 fps=60.0002
+[in#0 @ 000002045daa4940]   pixel_format=bgr24  min s=640x360 fps=0.2 max s=640x360 fps=60.0002
+I2026-12-02 21:46:13.913816 (42940) [INFO] [VCAMDS] Creating WndMsg Listener Window
+W2026-12-02 21:46:13.914817 (42940) [WARN] [VCAMDS] Failed to register window class
+I2026-12-02 21:46:13.915817 (42940) [INFO] [VCAMDS] Get number of capabilities
+I2026-12-02 21:46:13.915817 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:13.915817 (42940) [INFO] [VCAMDS] Performing initializing sequence
+I2026-12-02 21:46:13.915817 (42940) [INFO] [VCAMDS] Entered Shared Memory Consumer Initialize
+I2026-12-02 21:46:13.916818 (42940) [INFO] [VCAMDS] Video data consumption app tracker current process id: 17696
+I2026-12-02 21:46:13.916818 (42940) [INFO] [VCAMDS] NvMxnCltShmConsumer Init kSuccess
+I2026-12-02 21:46:13.916818 (42940) [INFO] [VCAMDS] Video data consumption app tracker updating num DLL loaded: Incrementing
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] NvMxnCltShmConsumer Update num apps DLL loaded succeeded
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Initializing streaming output
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Received resolution count: 8
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [0]: 1280x720 @ 30000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [1]: 3840x2160 @ 30000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [2]: 2560x1440 @ 30000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [3]: 1920x1080 @ 30000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [4]: 1280x720 @ 60000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [5]: 3840x2160 @ 60000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [6]: 2560x1440 @ 60000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Supported Resolution [7]: 1920x1080 @ 60000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Querying stream output successful. Params: 1280x720@30000/1001
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:13.917819 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.136008 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.136008 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.136008 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.137187 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.138186 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.138186 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.138186 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.138186 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.138186 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.138186 (42940) [INFO] [VCAMDS] Requested to perform initializing sequence
+I2026-12-02 21:46:14.138186 (42940) [INFO] [VCAMDS] Already initialized
+I2026-12-02 21:46:14.140187 (42940) [INFO] [VCAMDS] Destroying parent object
+I2026-12-02 21:46:14.141654 (42940) [INFO] [VCAMDS] Destroying WndMsg Listener Window
+W2026-12-02 21:46:14.141654 (42940) [WARN] [VCAMDS] Window handle is null
+W2026-12-02 21:46:14.141654 (42940) [WARN] [VCAMDS] Failed to unregister window class
+I2026-12-02 21:46:14.141654 (42940) [INFO] [VCAMDS] Video data consumption app tracker updating num DLL loaded: Decrementing
+I2026-12-02 21:46:14.141654 (42940) [INFO] [VCAMDS] NvMxnCltShmConsumer Update num apps DLL loaded succeeded
 Error opening input file video=Camera (NVIDIA Broadcast).
