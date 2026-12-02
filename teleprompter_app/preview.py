@@ -86,6 +86,9 @@ class PreviewController(QObject):
     def __init__(self) -> None:
         super().__init__()
         self._worker: PreviewWorker | None = None
+        # A DirectShow read can remain blocked briefly after request_stop().
+        # Keep ownership until QThread has actually emitted finished.
+        self._retired_workers: set[PreviewWorker] = set()
 
     def start(
         self,
@@ -99,7 +102,7 @@ class PreviewController(QObject):
         worker.frame_ready.connect(self.frame_ready)
         worker.fps_ready.connect(self.fps_ready)
         worker.error.connect(self.error)
-        worker.finished.connect(worker.deleteLater)
+        worker.finished.connect(lambda current=worker: self._on_worker_finished(current))
 
         self._worker = worker
         worker.start()
@@ -115,6 +118,31 @@ class PreviewController(QObject):
             worker.wait(3000)
 
         self._worker = None
+        if worker.isRunning():
+            self._retired_workers.add(worker)
+        else:
+            worker.deleteLater()
+
+    def _on_worker_finished(self, worker: PreviewWorker) -> None:
+        """Release a worker only after its native thread has fully exited."""
+        if self._worker is worker:
+            self._worker = None
+        self._retired_workers.discard(worker)
+        worker.deleteLater()
+
+    def shutdown(self) -> None:
+        """Stop and join every preview thread before application teardown."""
+        workers = set(self._retired_workers)
+        if self._worker is not None:
+            workers.add(self._worker)
+        self._worker = None
+        for worker in workers:
+            worker.request_stop()
+        for worker in workers:
+            if worker.isRunning():
+                worker.wait()
+            worker.deleteLater()
+        self._retired_workers.clear()
 
     def is_running(self) -> bool:
         return self._worker is not None and self._worker.isRunning()

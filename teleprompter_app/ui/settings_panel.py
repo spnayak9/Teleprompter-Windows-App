@@ -202,7 +202,14 @@ class SettingsPanel(QWidget):
             self.microphone.setEnabled(True)
             for device in devices:
                 self.microphone.addItem(device.label, device.index)
-            selected = self.microphone.findData(selected_index)
+            selected = next(
+                (
+                    index
+                    for index, device in enumerate(devices)
+                    if device.includes_index(selected_index)
+                ),
+                -1,
+            )
             self.microphone.setCurrentIndex(selected if selected >= 0 else 0)
             # Populate only rates verified for the selected device.
             cur_index = self.microphone.currentIndex()
@@ -228,14 +235,16 @@ class SettingsPanel(QWidget):
 
     def _update_speech_rates_for_device(self, device: MicrophoneDevice) -> None:
         """Populate the speech-rate selector from this device's probe results."""
-        selected_rate = self.settings.speech_sample_rate
         rates = device.supported_sample_rates
         self._building = True
         self.speech_sample_rate.clear()
         for rate in rates:
             self.speech_sample_rate.addItem(f"{rate} Hz", rate)
         if rates:
-            selected = self.speech_sample_rate.findData(selected_rate)
+            # Prefer 8 kHz only when the selected device's probe verified it.
+            selected = self.speech_sample_rate.findData(8000)
+            if selected < 0:
+                selected = self.speech_sample_rate.findData(self.settings.speech_sample_rate)
             if selected < 0:
                 selected = self.speech_sample_rate.findData(device.default_sample_rate)
             self.speech_sample_rate.setCurrentIndex(selected if selected >= 0 else 0)
@@ -281,6 +290,10 @@ class SettingsPanel(QWidget):
             return
         microphone_index = self.microphone.currentData()
         speech_sample_rate = self.speech_sample_rate.currentData()
+        for device in self._devices:
+            if device.index == microphone_index and speech_sample_rate:
+                microphone_index = device.device_index_for_rate(int(speech_sample_rate))
+                break
         self.settings_changed.emit(
             {
                 "font_family": self.font_family.currentFont().family(),

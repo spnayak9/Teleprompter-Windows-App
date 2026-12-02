@@ -929,7 +929,7 @@ class TeleprompterController(QObject):
 
         try:
             if self.preview_controller:
-                self.preview_controller.stop(wait=True)
+                self.preview_controller.shutdown()
         except Exception:
             logger.exception("Could not stop preview during shutdown")
 

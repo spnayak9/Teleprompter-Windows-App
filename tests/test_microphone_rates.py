@@ -44,6 +44,21 @@ class MicrophoneProbeTests(unittest.TestCase):
         # 48000 comes from the device report; 8000 comes from the system probe.
         self.assertEqual(devices[0].supported_sample_rates, (8000, 48000))
 
+    def test_duplicate_host_api_variants_collapse_to_one_name(self):
+        variants = [
+            MicrophoneDevice(1, "Microphone (Realtek Audio)", "MME", 1, 44100, (8000, 44100)),
+            MicrophoneDevice(3, "Microphone (Realtek Audio)", "Windows WASAPI", 1, 48000, (48000,)),
+            MicrophoneDevice(5, "Microsoft Sound Mapper - Input", "MME", 1, 44100, (44100,)),
+        ]
+
+        devices = MicrophoneManager._collapse_host_api_variants(variants)
+
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0].label, "Microphone (Realtek Audio)")
+        self.assertEqual(devices[0].supported_sample_rates, (8000, 44100, 48000))
+        self.assertEqual(devices[0].device_index_for_rate(8000), 1)
+        self.assertEqual(devices[0].device_index_for_rate(48000), 3)
+
 
 class MicrophoneRateUiTests(unittest.TestCase):
     @classmethod
@@ -59,6 +74,8 @@ class MicrophoneRateUiTests(unittest.TestCase):
             1,
             48000,
             (8000, 16000, 48000),
+            (4,),
+            ((8000, 4), (16000, 4), (48000, 4)),
         )
 
         panel.set_microphones([device], selected_index=4)
