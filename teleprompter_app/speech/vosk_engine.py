@@ -8,6 +8,7 @@ os.environ["VOSK_LOG_LEVEL"] = "-1"
 import audioop
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from threading import Event, Thread
@@ -25,11 +26,39 @@ from teleprompter_app.core.tokenizer import normalize_word
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_VOSK_SAMPLE_RATE = 16000
+_SAMPLE_FREQUENCY_PATTERN = re.compile(
+    r"^\s*--sample-frequency\s*=\s*(\d+)\s*$",
+    re.MULTILINE,
+)
+
 try:
     from vosk import SetLogLevel
     SetLogLevel(-1) # Globally suppress noisy Vosk/Kaldi internal logs
 except ImportError:
     pass
+
+
+def detect_model_sample_rate(
+    model_path: str | Path,
+    fallback: int = DEFAULT_VOSK_SAMPLE_RATE,
+) -> int:
+    """Read the model's required waveform rate from its Kaldi configuration."""
+    model_directory = Path(model_path).expanduser()
+    for config_path in (
+        model_directory / "conf" / "mfcc.conf",
+        model_directory / "conf" / "model.conf",
+    ):
+        try:
+            contents = config_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        match = _SAMPLE_FREQUENCY_PATTERN.search(contents)
+        if match:
+            sample_rate = int(match.group(1))
+            if sample_rate > 0:
+                return sample_rate
+    return fallback
 
 
 class Pcm16Resampler:
@@ -73,9 +102,12 @@ class VoskSpeechRecognizer(SpeechRecognizer):
     ) -> None:
         self.model_path = Path(model_path).expanduser().resolve()
         self.device_index = device_index
-        self.sample_rate = sample_rate
+        self.capture_sample_rate = sample_rate
+        self.model_sample_rate = detect_model_sample_rate(self.model_path)
+        # Retain this public attribute for callers that treat it as the Vosk rate.
+        self.sample_rate = self.model_sample_rate
         min_block = 128
-        max_block = max(min_block, sample_rate // 10)
+        max_block = max(min_block, self.capture_sample_rate // 10)
         self.block_size = max(min_block, min(block_size, max_block))
         self.grammar = grammar or []
         self.beam = beam
@@ -142,17 +174,17 @@ class VoskSpeechRecognizer(SpeechRecognizer):
 
             self._stream = AudioStream(
                 device_index=self.device_index,
-                sample_rate=self.sample_rate,
+                sample_rate=self.capture_sample_rate,
                 block_size=self.block_size,
             )
             opened_device = self._stream.start()
             self.audio_started_at = time.monotonic()
-            resampler = Pcm16Resampler(opened_device.sample_rate, self.sample_rate)
+            resampler = Pcm16Resampler(opened_device.sample_rate, self.model_sample_rate)
 
             if on_status:
                 fallback_note = f" {self._stream.last_status}" if self._stream.last_status else ""
                 resample_note = (
-                    f" Resampling {opened_device.sample_rate} Hz to {self.sample_rate} Hz for Vosk."
+                    f" Resampling {opened_device.sample_rate} Hz to {self.model_sample_rate} Hz for Vosk."
                     if resampler.is_needed
                     else ""
                 )
@@ -187,7 +219,15 @@ class VoskSpeechRecognizer(SpeechRecognizer):
                 chunk = resampler.convert(chunk)
                 if not chunk:
                     continue
-                if recognizer.AcceptWaveform(chunk):
+                try:
+                    accepted = recognizer.AcceptWaveform(chunk)
+                except Exception as exc:
+                    raise RuntimeError(
+                        "Vosk rejected microphone audio after conversion to "
+                        f"{self.model_sample_rate} Hz PCM16 mono. "
+                        "Verify that the selected folder is a complete Vosk model."
+                    ) from exc
+                if accepted:
                     payload = json.loads(recognizer.Result())
                     result = self._payload_to_result(payload, is_final=True)
                     new_words = self._new_words_after_partial(result.words, emitted_partial_words)
@@ -250,12 +290,12 @@ class VoskSpeechRecognizer(SpeechRecognizer):
         
         if self._uses_runtime_grammar():
             try:
-                return recognizer_class(model, self.sample_rate, json.dumps(self.grammar))
+                return recognizer_class(model, self.model_sample_rate, json.dumps(self.grammar))
             except Exception:
                 logger.exception("Could not create Vosk grammar recognizer; falling back to full model")
 
         # Standard creation for full models or fallback
-        rec = recognizer_class(model, self.sample_rate)
+        rec = recognizer_class(model, self.model_sample_rate)
         
         # Try to apply performance parameters if the recognizer supports it (post-init)
         # This is safer than the constructor and prevents crashes on small models
