@@ -115,6 +115,7 @@ class TeleprompterController(QObject):
         self.window.rewind_requested.connect(self.rewind_script)
         self.window.settings_changed.connect(self.apply_settings)
         self.window.microphones_refresh_requested.connect(self._refresh_microphones)
+        self.window.select_recording_dir_requested.connect(self._select_recording_directory)
         self.window.start_recording_requested.connect(self.start_recording)
         self.window.stop_recording_requested.connect(self.stop_recording)
         self.window.background_mode_changed.connect(self._on_background_mode_changed)
@@ -161,6 +162,13 @@ class TeleprompterController(QObject):
         
         # Update preview if needed
         self._update_preview_state()
+
+    @Slot()
+    def _select_recording_directory(self) -> None:
+        """Choose and immediately apply the project output directory."""
+        directory = self.window.choose_project_folder(self.settings.output_dir)
+        if directory:
+            self.apply_settings({"output_dir": directory})
 
     def _update_preview_state(self):
         """Apply current preview mode from settings."""

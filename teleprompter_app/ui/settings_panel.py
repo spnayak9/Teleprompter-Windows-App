@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
-from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import QUrl, Signal, Qt
+from PySide6.QtGui import QColor, QDesktopServices, QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
@@ -27,7 +28,48 @@ from PySide6.QtWidgets import (
 from teleprompter_app.audio.mic_manager import MicrophoneDevice
 from teleprompter_app.core.parser import InputType
 from teleprompter_app.utils.config import AppSettings
-from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+VOSK_MODEL_ROOTS = (
+    PROJECT_ROOT / "Vosk Models",
+    PROJECT_ROOT / "models",
+    PROJECT_ROOT,
+)
+VOSK_LANGUAGE_PRESETS = (
+    ("en-in", "English (India)"),
+    ("en-us", "English (US)"),
+)
+VOSK_MODELS_URL = "https://alphacephei.com/vosk/models"
+
+
+def discover_vosk_presets(
+    search_roots: Iterable[Path] = VOSK_MODEL_ROOTS,
+) -> dict[str, Path]:
+    """Find the newest bundled model folder for each supported preset."""
+    discovered: dict[str, Path] = {}
+    for root in search_roots:
+        if not root.is_dir():
+            continue
+        try:
+            children = [path for path in root.iterdir() if path.is_dir()]
+        except OSError:
+            continue
+        for language, _label in VOSK_LANGUAGE_PRESETS:
+            if language in discovered:
+                continue
+            matches = [
+                path
+                for path in children
+                if "vosk-model" in path.name.casefold()
+                and language in path.name.casefold()
+            ]
+            if matches:
+                discovered[language] = sorted(
+                    matches,
+                    key=lambda path: path.name.casefold(),
+                )[-1].resolve()
+    return discovered
 
 
 class SettingsPanel(QWidget):
@@ -112,14 +154,20 @@ class SettingsPanel(QWidget):
 
         self.model_path = QLineEdit()
         self.model_path.setPlaceholderText("Path to Vosk model directory")
+        self.model_preset = QComboBox()
+        self._populate_model_presets()
         self.browse_model = QPushButton("Browse")
+        self.download_models = QPushButton("Download")
+        self.download_models.setToolTip("Open the official Vosk model download page")
         model_row = QHBoxLayout()
         model_row.addWidget(self.model_path, 1)
         model_row.addWidget(self.browse_model)
+        model_row.addWidget(self.download_models)
 
         audio_form.addRow("Listening microphone", mic_row)
         audio_form.addRow("Listening sample rate", self.speech_sample_rate)
-        audio_form.addRow("Vosk model", model_row)
+        audio_form.addRow("Vosk preset", self.model_preset)
+        audio_form.addRow("Vosk model path", model_row)
 
         # Project group
         project_group = QGroupBox("Project")
@@ -160,11 +208,13 @@ class SettingsPanel(QWidget):
         self.input_mode.currentIndexChanged.connect(lambda _index: self._emit_settings())
         self.microphone.currentIndexChanged.connect(lambda _index: self._emit_settings())
         self.speech_sample_rate.currentIndexChanged.connect(lambda _index: self._emit_settings())
+        self.model_preset.currentIndexChanged.connect(self._on_model_preset_changed)
 
         self.microphone.currentIndexChanged.connect(lambda _index: self._on_microphone_selection_changed())
         self.model_path.editingFinished.connect(self._emit_settings)
         # recording format controls moved to Configure dialog
         self.browse_model.clicked.connect(lambda _checked=False: self._browse_model())
+        self.download_models.clicked.connect(lambda _checked=False: self._open_vosk_models_page())
         self.refresh_mics.clicked.connect(lambda _checked=False: self.refresh_microphones_requested.emit())
         self.start_button.clicked.connect(lambda _checked=False: self.start_requested.emit())
         self.stop_button.clicked.connect(lambda _checked=False: self.stop_requested.emit())
@@ -181,6 +231,7 @@ class SettingsPanel(QWidget):
         self.underline.setChecked(settings.underline)
         self.scroll_speed.setValue(settings.scroll_speed)
         self.model_path.setText(settings.vosk_model_path)
+        self._select_model_preset_for_path(settings.vosk_model_path)
         self.recording_dir.setText(settings.output_dir)
         self._set_button_color(self.text_color_button, settings.text_color, "Text color")
         self._set_button_color(self.highlight_color_button, settings.highlight_color, "Highlight color")
@@ -327,14 +378,47 @@ class SettingsPanel(QWidget):
         self._emit_settings()
 
     def _browse_model(self) -> None:
+        current_path = Path(self.model_path.text()).expanduser() if self.model_path.text() else None
+        bundled_root = VOSK_MODEL_ROOTS[0]
+        initial_directory = current_path if current_path and current_path.is_dir() else bundled_root
         directory = QFileDialog.getExistingDirectory(
             self,
             "Select Vosk model directory",
-            str(Path(self.model_path.text()).expanduser()) if self.model_path.text() else str(Path.home()),
+            str(initial_directory if initial_directory.is_dir() else Path.home()),
         )
         if directory:
             self.model_path.setText(directory)
+            self._select_model_preset_for_path(directory)
             self._emit_settings()
+
+    def _populate_model_presets(self) -> None:
+        discovered = discover_vosk_presets()
+        for language, label in VOSK_LANGUAGE_PRESETS:
+            path = discovered.get(language)
+            if path is None:
+                self.model_preset.addItem(f"{label} — not installed", "")
+            else:
+                self.model_preset.addItem(f"{label} — {path.name}", str(path))
+
+    def _on_model_preset_changed(self, _index: int) -> None:
+        if self._building:
+            return
+        path = str(self.model_preset.currentData() or "")
+        if not path:
+            return
+        self.model_path.setText(path)
+        self._emit_settings()
+
+    def _select_model_preset_for_path(self, model_path: str) -> None:
+        if not model_path:
+            self.model_preset.setCurrentIndex(-1)
+            return
+        target = str(Path(model_path).expanduser().resolve())
+        index = self.model_preset.findData(target)
+        self.model_preset.setCurrentIndex(index)
+
+    def _open_vosk_models_page(self) -> None:
+        QDesktopServices.openUrl(QUrl(VOSK_MODELS_URL))
 
     def _set_button_color(self, button: QPushButton, color: str, label: str) -> None:
         button.setText(color)
