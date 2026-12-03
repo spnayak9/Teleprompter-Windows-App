@@ -301,6 +301,55 @@ def _ffmpeg_muxers(ffmpeg_path: str) -> tuple[str, ...]:
     return tuple(sorted(set(muxers)))
 
 
+def probe_recording_capabilities(ffmpeg_path: str = "ffmpeg") -> SystemProfile:
+    """Probe encoding and muxing support without enumerating capture devices."""
+    video_codecs, audio_codecs = _ffmpeg_codecs(ffmpeg_path)
+    containers = _ffmpeg_muxers(ffmpeg_path)
+    hw_accels = _ffmpeg_hwaccels(ffmpeg_path)
+    encoder_dicts = probe_detected_encoders(ffmpeg_path, hardware_accels=set(hw_accels))
+
+    import json
+    from teleprompter_app.system_profile import EncoderState
+
+    cache_path = Path.home() / ".ai_teleprompter" / "encoder_cache.json"
+    cache_data = {}
+    if cache_path.exists():
+        try:
+            cache_data = json.loads(cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
+    for encoder in encoder_dicts:
+        name = encoder["name"]
+        if name in cache_data and encoder["state"] == EncoderState.UNSUPPORTED.value:
+            cached_state = cache_data[name].get("state")
+            if cached_state in (EncoderState.AVAILABLE.value, EncoderState.UNAVAILABLE.value):
+                encoder["state"] = cached_state
+                encoder["failure_reason"] = cache_data[name].get("failure_reason", "")
+
+    video_encoders = tuple(
+        VideoEncoderProfile(
+            name=encoder["name"],
+            label=encoder["label"],
+            kind=encoder["kind"],
+            vendor=encoder["vendor"],
+            codec_family=encoder["codec_family"],
+            lossless_capable=encoder["lossless_capable"],
+            realtime_4k_recommended=encoder["realtime_4k_recommended"],
+            state=EncoderState(encoder["state"]),
+            failure_reason=encoder["failure_reason"],
+        )
+        for encoder in encoder_dicts
+    )
+    return SystemProfile(
+        video_codecs=video_codecs,
+        audio_codecs=audio_codecs,
+        containers=containers,
+        hardware_accels=hw_accels,
+        video_encoders=video_encoders,
+    )
+
+
 def probe_system(ffmpeg_path: str = "ffmpeg") -> SystemProfile:
     """
     Production rule:

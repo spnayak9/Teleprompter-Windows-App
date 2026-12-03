@@ -16,7 +16,7 @@ from teleprompter_app.core.tokenizer import ScriptTokenizer
 from teleprompter_app.core.alignment import AlignmentEngine
 from teleprompter_app.audio.mic_manager import MicrophoneManager
 from teleprompter_app.preview import PreviewController
-from teleprompter_app.system_probe import probe_system
+from teleprompter_app.device_discovery.device_manager import DeviceManager
 from teleprompter_app.system_profile import CameraProfile
 from teleprompter_app.recording.session_controller import (
     RecordingSessionController,
@@ -47,15 +47,17 @@ class RecognitionBridge(QObject):
         self.error_occurred.emit(message)
 
 class TeleprompterController(QObject):
-    def __init__(self, qt_app=None):
+    def __init__(self, qt_app=None, device_manager: DeviceManager | None = None, system_profile=None):
         super().__init__()
         self.qt_app = qt_app
         self.settings_manager = ConfigManager()
         self.settings = self.settings_manager.load()
         
-        # System Probe (Once at startup)
-        logger.info("Probing system capabilities (once)...")
-        self.system_profile = probe_system()
+        self.device_manager = device_manager
+        if system_profile is None:
+            from teleprompter_app.system_probe import probe_system
+            system_profile = probe_system()
+        self.system_profile = system_profile
         
         # Controllers
         self.preview_controller = PreviewController()
@@ -99,6 +101,10 @@ class TeleprompterController(QObject):
         self.current_highlight_index = -1
         
         self._connect_signals()
+        if self.device_manager is not None:
+            self.device_manager.profile_refreshed.connect(self._on_profile_updated)
+            self.device_manager.refresh_failed.connect(self._on_device_refresh_failed)
+            self.device_manager.devices_changed.connect(self._on_device_event)
         
         # Initial state
         self.window.main_controls.populate_preview_cameras(self.system_profile.cameras)
@@ -152,6 +158,29 @@ class TeleprompterController(QObject):
         
         # Internal state for speech debouncing
         self._last_speech_highlight_time = 0.0
+
+    @Slot(str)
+    def _on_device_refresh_failed(self, message: str) -> None:
+        logger.error("Device refresh failed: %s", message)
+        self.window.set_status(f"Device refresh failed: {message}")
+
+    @Slot(str, str, str)
+    def _on_device_event(self, kind: str, action: str, device_id: str) -> None:
+        self.window.set_status(f"{kind.title()} {action.replace('_', ' ')}")
+        if action in {"disconnected", "availability_changed"}:
+            logger.warning("Active hardware may be unavailable: %s", device_id)
+            if kind == "camera":
+                active = self.settings.recording_video_device
+                profile = next((item for item in self.system_profile.cameras if item.device_id == device_id), None)
+            else:
+                active = self.settings.audio_device
+                profile = next((item for item in self.system_profile.audio_inputs if item.device_id == device_id), None)
+            if profile is not None and profile.ffmpeg_name == active:
+                QMessageBox.warning(
+                    self.window,
+                    "Active device unavailable",
+                    f"The selected {kind} “{profile.name}” is no longer available.",
+                )
 
     def apply_settings(self, settings_dict: dict):
         self.settings = self.settings.updated(settings_dict)
@@ -237,6 +266,9 @@ class TeleprompterController(QObject):
         version so start_recording() never sees stale UNSUPPORTED states.
         """
         self.system_profile = new_profile
+        self.window.system_profile = new_profile
+        self.window.main_controls.populate_preview_cameras(new_profile.cameras)
+        self._refresh_microphones()
         logger.info(
             "system_profile updated from config dialog — hw encoders: %s",
             [(e.name, e.state.value) for e in new_profile.hardware_encoders()],
@@ -945,6 +977,12 @@ class TeleprompterController(QObject):
             self.stop_listening()
         except Exception:
             logger.exception("Could not stop recognition during shutdown")
+
+        try:
+            if self.device_manager:
+                self.device_manager.shutdown()
+        except Exception:
+            logger.exception("Could not shut down device discovery backend")
 
         logger.info("Application shutdown complete")
 

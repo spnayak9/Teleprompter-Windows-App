@@ -23,6 +23,10 @@ class CameraProfile:
     ffmpeg_name: str
     opencv_index: int
     formats: tuple[CameraMode, ...] = field(default_factory=tuple)
+    device_id: str = ""
+    symbolic_link: str = ""
+    available: bool = True
+    capability_source: str = "ffmpeg"
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +36,12 @@ class AudioProfile:
     device_index: int = -1  # Index for PyAudio/PortAudio
     # formats: tuple of (channels, bits, sample_rate)
     formats: tuple[tuple[int, int, int], ...] = field(default_factory=tuple)
+    device_id: str = ""
+    available: bool = True
+    is_default: bool = False
+    is_default_communications: bool = False
+    capability_source: str = "ffmpeg"
+    format_details: tuple[dict[str, Any], ...] = field(default_factory=tuple)
 
 
 from enum import StrEnum
@@ -86,6 +96,9 @@ class SystemProfile:
 
     # Structured encoder profiles (replaces old string tuples)
     video_encoders: tuple[VideoEncoderProfile, ...] = field(default_factory=tuple)
+    discovery_backend: str = "ffmpeg_legacy"
+    discovery_backend_label: str = "FFmpeg Legacy"
+    backend_capabilities: tuple[str, ...] = field(default_factory=tuple)
 
     # ---------------------------------------------------------------------------
     # Backward-compat properties (deprecated — use video_encoders directly)
@@ -191,6 +204,9 @@ class SystemProfile:
             containers=self.containers,
             hardware_accels=self.hardware_accels,
             video_encoders=updated,
+            discovery_backend=self.discovery_backend,
+            discovery_backend_label=self.discovery_backend_label,
+            backend_capabilities=self.backend_capabilities,
         )
 
     def save_encoder_cache(self) -> None:
@@ -224,6 +240,10 @@ class SystemProfile:
                     "name": cam.name,
                     "ffmpeg_name": cam.ffmpeg_name,
                     "opencv_index": cam.opencv_index,
+                    "device_id": cam.device_id,
+                    "symbolic_link": cam.symbolic_link,
+                    "available": cam.available,
+                    "capability_source": cam.capability_source,
                     "formats": [
                         {
                             "width": m.width,
@@ -238,7 +258,18 @@ class SystemProfile:
                 for cam in self.cameras
             ],
             "audio_inputs": [
-                {"name": a.name, "ffmpeg_name": a.ffmpeg_name, "device_index": a.device_index}
+                {
+                    "name": a.name,
+                    "ffmpeg_name": a.ffmpeg_name,
+                    "device_index": a.device_index,
+                    "device_id": a.device_id,
+                    "available": a.available,
+                    "is_default": a.is_default,
+                    "is_default_communications": a.is_default_communications,
+                    "capability_source": a.capability_source,
+                    "formats": list(a.formats),
+                    "format_details": list(a.format_details),
+                }
                 for a in self.audio_inputs
             ],
             "video_codecs": list(self.video_codecs),
@@ -258,4 +289,7 @@ class SystemProfile:
                 }
                 for e in self.video_encoders
             ],
+            "discovery_backend": self.discovery_backend,
+            "discovery_backend_label": self.discovery_backend_label,
+            "backend_capabilities": list(self.backend_capabilities),
         }

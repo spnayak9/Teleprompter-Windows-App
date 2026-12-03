@@ -297,6 +297,13 @@ class ConfigDialog(QDialog):
     def _build_device_tab(self) -> None:
         form = QFormLayout(self.device_tab)
 
+        backend = QLabel(self.system_profile.discovery_backend_label)
+        backend.setToolTip(
+            "Features: " + ", ".join(self.system_profile.backend_capabilities)
+            if self.system_profile.backend_capabilities else "No backend-specific features reported"
+        )
+        form.addRow("Device Discovery Engine", backend)
+
         self.recording_camera = QComboBox()
         
         self.preview_background_mode = QComboBox()
@@ -346,9 +353,9 @@ class ConfigDialog(QDialog):
         self.resolution = QComboBox()
         self.fps = QComboBox()
         self.pixel_format = QComboBox()
-        capture_form.addRow("Resolution", self.resolution)
-        capture_form.addRow("FPS", self.fps)
         capture_form.addRow("Pixel format", self.pixel_format)
+        capture_form.addRow("Resolution", self.resolution)
+        capture_form.addRow("Advertised FPS", self.fps)
         main_layout.addWidget(capture_group)
 
         # --- Encoding Settings ---
@@ -389,8 +396,8 @@ class ConfigDialog(QDialog):
 
         # Signals
         self.preset_combo.currentIndexChanged.connect(self._on_preset_changed)
+        self.pixel_format.currentIndexChanged.connect(self._on_pixel_format_changed)
         self.resolution.currentIndexChanged.connect(self._on_resolution_changed)
-        self.fps.currentIndexChanged.connect(self._on_fps_changed)
         self.encoder_type.currentIndexChanged.connect(self._on_encoding_mode_changed)
         self._on_encoding_mode_changed()
 
@@ -483,6 +490,8 @@ class ConfigDialog(QDialog):
         self.recording_bit_depth.addItem("32-bit", 32)
         
         self.audio_codec.currentIndexChanged.connect(self._on_audio_codec_changed)
+        self.recording_sample_rate.currentIndexChanged.connect(self._on_recording_rate_changed)
+        self.recording_bit_depth.currentIndexChanged.connect(self._on_recording_bit_depth_changed)
 
         form.addRow("Container", self.container)
         form.addRow("Output directory", self.output_dir)
@@ -743,6 +752,7 @@ class ConfigDialog(QDialog):
         self.recording_camera.clear()
         self.preview_camera.clear()
         self.audio_device.clear()
+        self.highlight_mic.clear()
         self.container.clear()
 
         # Lazy verify any remaining UNSUPPORTED encoders before showing them
@@ -767,12 +777,20 @@ class ConfigDialog(QDialog):
         self.preview_camera.addItem("None (No Preview)", "__none__")
         self.preview_camera.addItem("Same as Recording Camera", "__same_as_recording__")
         for cam in self.system_profile.cameras:
-            self.recording_camera.addItem(cam.name, cam.ffmpeg_name)
-            self.preview_camera.addItem(cam.name, cam.ffmpeg_name)
+            label = cam.name if cam.available else f"{cam.name} (unavailable)"
+            self.recording_camera.addItem(label, cam.ffmpeg_name)
+            self.preview_camera.addItem(label, cam.ffmpeg_name)
+            if not cam.available:
+                self.recording_camera.model().item(self.recording_camera.count() - 1).setEnabled(False)
+                self.preview_camera.model().item(self.preview_camera.count() - 1).setEnabled(False)
 
         for mic in self.system_profile.audio_inputs:
-            self.audio_device.addItem(mic.name, mic.ffmpeg_name)
-            self.highlight_mic.addItem(mic.name, mic.device_index)
+            label = mic.name if mic.available else f"{mic.name} (unavailable)"
+            self.audio_device.addItem(label, mic.ffmpeg_name)
+            self.highlight_mic.addItem(label, mic.device_index)
+            if not mic.available:
+                self.audio_device.model().item(self.audio_device.count() - 1).setEnabled(False)
+                self.highlight_mic.model().item(self.highlight_mic.count() - 1).setEnabled(False)
 
         if self.audio_device.count() > 0:
             self._on_audio_device_changed()
@@ -856,29 +874,45 @@ class ConfigDialog(QDialog):
             if cam is None:
                 return
 
+            formats = sorted({(mode.format_name, mode.format_kind) for mode in cam.formats})
+            for fmt_name, fmt_kind in formats:
+                self.pixel_format.addItem(
+                    fmt_name, {"format_name": fmt_name, "format_kind": fmt_kind}
+                )
+
+        self._on_pixel_format_changed()
+
+    def _on_pixel_format_changed(self) -> None:
+        cam = self._selected_camera()
+        data = self.pixel_format.currentData() or {}
+        selected = (data.get("format_name"), data.get("format_kind"))
+        with QSignalBlocker(self.resolution), QSignalBlocker(self.fps):
+            self.resolution.clear()
+            self.fps.clear()
+            if cam is None or not selected[0]:
+                return
             resolutions = sorted(
-                {mode.resolution for mode in cam.formats},
-                key=lambda r: (
-                    int(r.split("x")[0]) * int(r.split("x")[1]),
-                    int(r.split("x")[0]),
-                ),
+                {
+                    mode.resolution for mode in cam.formats
+                    if (mode.format_name, mode.format_kind) == selected
+                },
+                key=lambda value: tuple(int(part) for part in value.split("x")),
                 reverse=True,
             )
-
-            for res in resolutions:
-                self.resolution.addItem(res, res)
-
+            for resolution in resolutions:
+                self.resolution.addItem(resolution, resolution)
         self._on_resolution_changed()
 
     def _on_resolution_changed(self) -> None:
         cam = self._selected_camera()
         resolution = self.resolution.currentData()
 
-        with QSignalBlocker(self.fps), QSignalBlocker(self.pixel_format):
+        data = self.pixel_format.currentData() or {}
+        selected = (data.get("format_name"), data.get("format_kind"))
+        with QSignalBlocker(self.fps):
             self.fps.clear()
-            self.pixel_format.clear()
 
-            if cam is None or not resolution:
+            if cam is None or not resolution or not selected[0]:
                 return
 
             fps_values = sorted(
@@ -886,6 +920,7 @@ class ConfigDialog(QDialog):
                     float(mode.fps)
                     for mode in cam.formats
                     if mode.resolution == resolution
+                    and (mode.format_name, mode.format_kind) == selected
                 },
                 reverse=True,
             )
@@ -896,33 +931,6 @@ class ConfigDialog(QDialog):
 
             if self.fps.count() > 0:
                 self.fps.setCurrentIndex(0)
-
-        self._on_fps_changed()
-
-    def _on_fps_changed(self) -> None:
-        cam = self._selected_camera()
-        resolution = self.resolution.currentData()
-        fps = self.fps.currentData()
-
-        with QSignalBlocker(self.pixel_format):
-            self.pixel_format.clear()
-
-            if cam is None or not resolution or fps is None:
-                return
-
-            formats = sorted(
-                {
-                    (mode.format_name, mode.format_kind)
-                    for mode in cam.formats
-                    if mode.resolution == resolution and float(mode.fps) == float(fps)
-                }
-            )
-
-            for fmt_name, fmt_kind in formats:
-                self.pixel_format.addItem(
-                    fmt_name,
-                    {"format_name": fmt_name, "format_kind": fmt_kind},
-                )
 
     def _on_highlight_mic_changed(self) -> None:
         device_index = self.highlight_mic.currentData()
@@ -1003,36 +1011,51 @@ class ConfigDialog(QDialog):
         if not mic or not getattr(mic, 'formats', None):
             return
 
-        with QSignalBlocker(self.recording_sample_rate), QSignalBlocker(self.recording_channels):
+        with QSignalBlocker(self.recording_sample_rate):
             prev_sr = self.recording_sample_rate.currentData()
-            prev_ch = self.recording_channels.currentData()
-
             self.recording_sample_rate.clear()
-            self.recording_channels.clear()
 
             rates = sorted(list(set(f[2] for f in mic.formats)), reverse=True)
-            channels = sorted(list(set(f[0] for f in mic.formats)), reverse=True)
-
-            if not rates:
-                rates = [48000, 44100]
-            if not channels:
-                channels = [2, 1]
 
             for sr in rates:
                 label = f"{sr} Hz"
-                if sr == 48000 or sr == 44100:
-                    label += " (Native)"
-                elif sr > 48000:
-                    label += " (High-Res)"
                 self.recording_sample_rate.addItem(label, sr)
-
-            for ch in channels:
-                self.recording_channels.addItem("Stereo" if ch == 2 else "Mono", ch)
-
             if prev_sr:
                 self._set_combo_by_data(self.recording_sample_rate, prev_sr)
-            if prev_ch:
-                self._set_combo_by_data(self.recording_channels, prev_ch)
+        self._on_recording_rate_changed()
+
+    def _selected_audio_profile(self):  # noqa: ANN201
+        name = self.audio_device.currentData()
+        return next((a for a in self.system_profile.audio_inputs if a.ffmpeg_name == name), None)
+
+    def _on_recording_rate_changed(self) -> None:
+        mic = self._selected_audio_profile()
+        rate = self.recording_sample_rate.currentData()
+        previous = self.recording_bit_depth.currentData()
+        with QSignalBlocker(self.recording_bit_depth):
+            self.recording_bit_depth.clear()
+            if mic and rate:
+                for bits in sorted({f[1] for f in mic.formats if f[2] == rate}):
+                    self.recording_bit_depth.addItem(f"{bits}-bit", bits)
+            if previous:
+                self._set_combo_by_data(self.recording_bit_depth, previous)
+        self._on_recording_bit_depth_changed()
+
+    def _on_recording_bit_depth_changed(self) -> None:
+        mic = self._selected_audio_profile()
+        rate = self.recording_sample_rate.currentData()
+        bits = self.recording_bit_depth.currentData()
+        previous = self.recording_channels.currentData()
+        with QSignalBlocker(self.recording_channels):
+            self.recording_channels.clear()
+            if mic and rate and bits:
+                for channels in sorted(
+                    {f[0] for f in mic.formats if f[2] == rate and f[1] == bits}, reverse=True
+                ):
+                    label = "Mono" if channels == 1 else "Stereo" if channels == 2 else f"{channels} channels"
+                    self.recording_channels.addItem(label, channels)
+            if previous:
+                self._set_combo_by_data(self.recording_channels, previous)
 
     def _restore_settings(self) -> None:
         rec_cam = self.settings.recording_video_device or self.settings.video_device
@@ -1044,6 +1067,12 @@ class ConfigDialog(QDialog):
         self._on_preview_background_changed()
         self._on_camera_changed()
 
+        desired_format = {
+            "format_name": self.settings.pixel_format,
+            "format_kind": self.settings.input_format_kind,
+        }
+        self._set_combo_by_data(self.pixel_format, desired_format)
+        self._on_pixel_format_changed()
         self._set_combo_by_data(self.resolution, self.settings.resolution)
         self._on_resolution_changed()
 
@@ -1052,7 +1081,6 @@ class ConfigDialog(QDialog):
             self._set_combo_by_data(self.fps, fps_val)
         except (ValueError, TypeError):
             pass
-        self._on_fps_changed()
 
         # Encoding Mode & Codecs
         self._set_combo_by_data(self.encoder_type, self.settings.video_encoder_type)
@@ -1066,9 +1094,11 @@ class ConfigDialog(QDialog):
         self._on_audio_device_changed()
         self._set_combo_by_data(self.container, self.settings.container)
         self._set_combo_by_data(self.recording_sample_rate, self.settings.recording_sample_rate)
+        self._on_recording_rate_changed()
+        self._set_combo_by_data(self.recording_bit_depth, self.settings.recording_bit_depth)
+        self._on_recording_bit_depth_changed()
         self._set_combo_by_data(self.recording_channels, self.settings.recording_channels)
         self._set_combo_by_data(self.audio_codec, self.settings.audio_codec)
-        self._set_combo_by_data(self.recording_bit_depth, self.settings.recording_bit_depth)
         self._on_audio_codec_changed()
 
         # Subtitles

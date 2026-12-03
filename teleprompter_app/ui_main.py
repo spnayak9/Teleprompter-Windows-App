@@ -194,11 +194,16 @@ class MainToolbarControls(QWidget):
         )
 
     def populate_preview_cameras(self, cameras) -> None:
+        selected = self.preview_camera_selector.currentData() or "__same_as_recording__"
         with QSignalBlocker(self.preview_camera_selector):
             self.preview_camera_selector.clear()
             self.preview_camera_selector.addItem("Same as Recording", "__same_as_recording__")
             for cam in cameras:
                 self.preview_camera_selector.addItem(cam.name, cam.ffmpeg_name)
+            for index in range(self.preview_camera_selector.count()):
+                if self.preview_camera_selector.itemData(index) == selected:
+                    self.preview_camera_selector.setCurrentIndex(index)
+                    break
 
     def current_preview_camera(self) -> str:
         return self.preview_camera_selector.currentData() or "__same_as_recording__"

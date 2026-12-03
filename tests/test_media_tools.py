@@ -139,17 +139,17 @@ class MediaToolTests(unittest.TestCase):
 
         debug.assert_called_once_with("Completed FFmpeg prerequisite check on %s", "Windows")
 
-    def test_startup_reports_missing_tool_without_constructing_controller(self):
+    def test_startup_exit_does_not_construct_controller_or_probe_devices(self):
         from teleprompter_app import main
 
-        with patch.object(main, "QApplication"), patch.object(main, "QMessageBox") as box, patch.object(
+        selector = patch.object(main, "BackendSelectionDialog")
+        with patch.object(main, "QApplication"), selector as dialog_type, patch.object(
             main, "TeleprompterController"
-        ) as controller, patch.object(
-            main, "check_ffmpeg_installation", side_effect=media_tools.MediaToolNotFoundError("Install FFmpeg")
-        ):
-            self.assertEqual(main.main(), 1)
+        ) as controller, patch.object(main, "DeviceManager") as manager:
+            dialog_type.return_value.exec.return_value = main.QDialog.Rejected
+            self.assertEqual(main.main(), 0)
             controller.assert_not_called()
-            box.critical.assert_called_once_with(None, "FFmpeg setup required", "Install FFmpeg")
+            manager.assert_not_called()
 
     def test_recording_commands_use_resolved_executable(self):
         from teleprompter_app.recording import ffmpeg_commands

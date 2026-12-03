@@ -1,149 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
-  <title id="title">Teleprompter Windows App architecture</title>
-  <desc id="desc">Component diagram showing the verified Python modules and classes coordinated by TeleprompterController.</desc>
+  <title id="title">Teleprompter dual-backend architecture</title>
+  <desc id="desc">Startup selection feeds either Windows Native or FFmpeg Legacy discovery through DeviceManager into the existing UI, controller, and recording pipeline.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#eef2ff"/>
-    </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity=".12"/>
-    </filter>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-      <path d="M0,0 L8,4 L0,8 Z" fill="#64748b"/>
-    </marker>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#64748b"/></marker>
     <style>
-      text { font-family: Arial, Helvetica, sans-serif; fill: #172033; }
-      .title { font-size: 25px; font-weight: 700; }
-      .subtitle { font-size: 13px; fill: #526079; }
-      .group-title { font-size: 14px; font-weight: 700; letter-spacing: .7px; }
-      .box-title { font-size: 15px; font-weight: 700; }
-      .file { font-size: 12px; fill: #526079; }
-      .detail { font-size: 12px; fill: #334155; }
-      .label { font-size: 12px; font-weight: 700; fill: #475569; }
-      .edge { fill: none; stroke: #64748b; stroke-width: 1.7; marker-end: url(#arrow); }
-      .edge-dash { fill: none; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 6 5; marker-end: url(#arrow); }
-      .card { stroke-width: 1.5; filter: url(#shadow); }
+      text{font-family:Arial,sans-serif;fill:#172033}.h1{font-size:26px;font-weight:700}.sub{font-size:13px;fill:#526079}.head{font-size:16px;font-weight:700}.file{font-size:12px;fill:#526079}.body{font-size:13px}.card{fill:#fff;stroke:#94a3b8;stroke-width:1.5}.native{fill:#ecfdf5;stroke:#34d399}.legacy{fill:#fff7ed;stroke:#fb923c}.shared{fill:#eef2ff;stroke:#818cf8}.line{fill:none;stroke:#64748b;stroke-width:2;marker-end:url(#arrow)}.dash{fill:none;stroke:#64748b;stroke-width:2;stroke-dasharray:7 5;marker-end:url(#arrow)}
     </style>
   </defs>
+  <rect width="1200" height="800" fill="#f8fafc"/>
+  <text x="45" y="48" class="h1">Teleprompter Windows App — Dual-Backend Architecture</text>
+  <text x="45" y="72" class="sub">Device discovery is selectable; recording, preview, recognition, and export remain shared.</text>
 
-  <rect width="1200" height="800" fill="url(#bg)"/>
-  <text x="48" y="47" class="title">Teleprompter Windows App — Architecture</text>
-  <text x="48" y="70" class="subtitle">Verified runtime components and primary control / data paths</text>
+  <rect x="45" y="105" width="235" height="86" rx="12" class="card"/>
+  <text x="65" y="135" class="head">main()</text><text x="65" y="158" class="file">teleprompter_app/main.py</text><text x="65" y="178" class="body">Creates QApplication</text>
+  <rect x="355" y="105" width="370" height="86" rx="12" class="shared"/>
+  <text x="375" y="135" class="head">BackendSelectionDialog</text><text x="375" y="158" class="file">ui/backend_selection_dialog.py</text><text x="375" y="178" class="body">Availability, explicit choice, background discovery</text>
+  <path d="M280 148H340" class="line"/>
 
-  <!-- entry point -->
-  <rect x="45" y="100" width="210" height="86" rx="12" class="card" fill="#ffffff" stroke="#94a3b8"/>
-  <text x="63" y="127" class="box-title">main()</text>
-  <text x="63" y="149" class="file">teleprompter_app/main.py</text>
-  <text x="63" y="170" class="detail">Qt application entry point</text>
+  <rect x="65" y="255" width="475" height="205" rx="16" class="native"/>
+  <text x="88" y="288" class="head">WindowsNativeBackend</text><text x="88" y="311" class="file">device_discovery/windows_native_backend.py</text>
+  <rect x="88" y="333" width="200" height="98" rx="10" class="card"/>
+  <text x="105" y="360" class="head">ctypes binding</text><text x="105" y="382" class="file">native/bindings.py</text><text x="105" y="405" class="body">C ABI + JSON ownership</text>
+  <rect x="310" y="333" width="205" height="98" rx="10" class="card"/>
+  <text x="327" y="360" class="head">windows_media.dll</text><text x="327" y="382" class="file">native/src/*.cpp</text><text x="327" y="405" class="body">MF · MMDevice · WASAPI</text>
+  <path d="M288 382H300" class="line"/>
 
-  <!-- central controller -->
-  <rect x="405" y="96" width="390" height="100" rx="14" class="card" fill="#312e81" stroke="#312e81"/>
-  <text x="430" y="127" class="box-title" fill="#ffffff">TeleprompterController</text>
-  <text x="430" y="151" class="file" fill="#c7d2fe">teleprompter_app/app.py</text>
-  <text x="430" y="176" class="detail" fill="#eef2ff">Coordinates UI, recognition, preview, and recording</text>
-  <path d="M255 143 H389" class="edge"/>
-  <text x="294" y="133" class="label">creates</text>
+  <rect x="660" y="255" width="475" height="205" rx="16" class="legacy"/>
+  <text x="683" y="288" class="head">LegacyFFmpegBackend</text><text x="683" y="311" class="file">device_discovery/legacy_ffmpeg_backend.py</text>
+  <rect x="683" y="333" width="200" height="98" rx="10" class="card"/>
+  <text x="700" y="360" class="head">probe_system()</text><text x="700" y="382" class="file">system_probe.py</text><text x="700" y="405" class="body">Preserved DirectShow probes</text>
+  <rect x="905" y="333" width="205" height="98" rx="10" class="card"/>
+  <text x="922" y="360" class="head">Bundled FFmpeg</text><text x="922" y="382" class="file">utils/media_tools.py</text><text x="922" y="405" class="body">Driver/ · binaries/ · PATH</text>
+  <path d="M883 382H895" class="line"/>
+  <path d="M480 191L305 242" class="line"/><path d="M600 191L895 242" class="line"/>
 
-  <!-- UI lane -->
-  <rect x="40" y="245" width="310" height="245" rx="16" fill="#eff6ff" stroke="#93c5fd"/>
-  <text x="60" y="274" class="group-title" fill="#1d4ed8">USER INTERFACE</text>
-  <rect x="60" y="294" width="270" height="76" rx="10" class="card" fill="#ffffff" stroke="#60a5fa"/>
-  <text x="78" y="321" class="box-title">MainWindow</text>
-  <text x="78" y="345" class="file">ui/main_window.py</text>
-  <rect x="60" y="390" width="126" height="75" rx="10" fill="#ffffff" stroke="#93c5fd"/>
-  <text x="74" y="417" class="box-title">SettingsPanel</text>
-  <text x="74" y="441" class="file">ui/settings_panel.py</text>
-  <rect x="202" y="390" width="128" height="75" rx="10" fill="#ffffff" stroke="#93c5fd"/>
-  <text x="214" y="417" class="box-title">TeleprompterView</text>
-  <text x="214" y="441" class="file">ui/teleprompter_view.py</text>
+  <rect x="365" y="505" width="470" height="92" rx="14" class="shared"/>
+  <text x="390" y="536" class="head">DeviceManager + common models</text><text x="390" y="559" class="file">device_manager.py · device_models.py · capability_models.py</text><text x="390" y="582" class="body">Profiles, refresh signals, event-driven monitoring, lifecycle</text>
+  <path d="M305 460L480 495" class="line"/><path d="M895 460L720 495" class="line"/>
 
-  <!-- core lane -->
-  <rect x="390" y="245" width="420" height="245" rx="16" fill="#f5f3ff" stroke="#c4b5fd"/>
-  <text x="410" y="274" class="group-title" fill="#6d28d9">SCRIPT &amp; ALIGNMENT CORE</text>
-  <rect x="410" y="294" width="180" height="76" rx="10" class="card" fill="#ffffff" stroke="#a78bfa"/>
-  <text x="428" y="321" class="box-title">ScriptParser</text>
-  <text x="428" y="345" class="file">core/parser.py</text>
-  <rect x="610" y="294" width="180" height="76" rx="10" class="card" fill="#ffffff" stroke="#a78bfa"/>
-  <text x="628" y="321" class="box-title">ScriptTokenizer</text>
-  <text x="628" y="345" class="file">core/tokenizer.py</text>
-  <rect x="510" y="390" width="180" height="76" rx="10" class="card" fill="#ffffff" stroke="#8b5cf6"/>
-  <text x="528" y="417" class="box-title">AlignmentEngine</text>
-  <text x="528" y="441" class="file">core/alignment.py</text>
-  <path d="M590 332 H602" class="edge"/>
-  <path d="M700 370 L629 386" class="edge"/>
-
-  <!-- speech lane -->
-  <rect x="850" y="245" width="310" height="245" rx="16" fill="#ecfdf5" stroke="#86efac"/>
-  <text x="870" y="274" class="group-title" fill="#047857">SPEECH &amp; AUDIO</text>
-  <rect x="870" y="294" width="270" height="76" rx="10" class="card" fill="#ffffff" stroke="#4ade80"/>
-  <text x="888" y="321" class="box-title">VoskSpeechRecognizer</text>
-  <text x="888" y="345" class="file">speech/vosk_engine.py</text>
-  <rect x="870" y="390" width="126" height="75" rx="10" fill="#ffffff" stroke="#86efac"/>
-  <text x="884" y="417" class="box-title">AudioStream</text>
-  <text x="884" y="441" class="file">audio/audio_stream.py</text>
-  <rect x="1012" y="390" width="128" height="75" rx="10" fill="#ffffff" stroke="#86efac"/>
-  <text x="1025" y="417" class="box-title">RecognitionResult</text>
-  <text x="1025" y="441" class="file">speech/recognizer.py</text>
-  <path d="M933 390 V377" class="edge"/>
-  <path d="M1005 370 L1053 386" class="edge"/>
-
-  <!-- controller fanout -->
-  <path d="M520 196 V216 H195 V286" class="edge"/>
-  <path d="M600 196 V286" class="edge"/>
-  <path d="M680 196 V216 H1005 V286" class="edge"/>
-  <text x="205" y="210" class="label">signals / methods</text>
-  <path d="M1012 428 H820 V428 H698" class="edge"/>
-  <text x="755" y="418" class="label">recognized words</text>
-  <path d="M510 428 H358 V350 H338" class="edge"/>
-  <text x="374" y="417" class="label">highlight index</text>
-
-  <!-- media and persistence lane -->
-  <rect x="40" y="535" width="1120" height="215" rx="16" fill="#fff7ed" stroke="#fdba74"/>
-  <text x="60" y="565" class="group-title" fill="#c2410c">PREVIEW, RECORDING &amp; OUTPUT</text>
-
-  <rect x="60" y="585" width="190" height="78" rx="10" class="card" fill="#ffffff" stroke="#fb923c"/>
-  <text x="78" y="613" class="box-title">PreviewController</text>
-  <text x="78" y="637" class="file">preview.py</text>
-
-  <rect x="280" y="585" width="240" height="78" rx="10" class="card" fill="#ffffff" stroke="#fb923c"/>
-  <text x="298" y="613" class="box-title">RecordingSessionController</text>
-  <text x="298" y="637" class="file">recording/session_controller.py</text>
-
-  <rect x="550" y="585" width="220" height="78" rx="10" class="card" fill="#ffffff" stroke="#fb923c"/>
-  <text x="568" y="613" class="box-title">build_video_command()</text>
-  <text x="568" y="635" class="box-title">build_audio_command()</text>
-  <text x="568" y="654" class="file">recording/ffmpeg_commands.py</text>
-
-  <rect x="800" y="585" width="180" height="78" rx="10" class="card" fill="#ffffff" stroke="#fb923c"/>
-  <text x="818" y="613" class="box-title">FFmpegProcessController</text>
-  <text x="818" y="637" class="file">recording/ffmpeg_process.py</text>
-
-  <rect x="1000" y="585" width="140" height="78" rx="10" class="card" fill="#ffffff" stroke="#fb923c"/>
-  <text x="1018" y="613" class="box-title">FFmpeg</text>
-  <text x="1018" y="637" class="detail">video / audio</text>
-
-  <rect x="280" y="682" width="240" height="48" rx="9" fill="#ffffff" stroke="#fdba74"/>
-  <text x="297" y="711" class="box-title">create_session_paths()</text>
-  <rect x="550" y="682" width="220" height="48" rx="9" fill="#ffffff" stroke="#fdba74"/>
-  <text x="567" y="711" class="box-title">SubtitleTimeline</text>
-  <rect x="800" y="682" width="250" height="48" rx="9" fill="#ffffff" stroke="#fdba74"/>
-  <text x="817" y="711" class="box-title">ScriptSubtitleGenerator</text>
-
-  <path d="M400 585 V555 H600 V204" class="edge-dash"/>
-  <text x="414" y="550" class="label">managed by controller</text>
-  <path d="M520 624 H542" class="edge"/>
-  <path d="M770 624 H792" class="edge"/>
-  <path d="M980 624 H992" class="edge"/>
-  <path d="M400 663 V674" class="edge"/>
-  <path d="M660 663 V674" class="edge"/>
-  <path d="M770 706 H792" class="edge"/>
-  <path d="M1070 663 V706 H1058" class="edge-dash"/>
-  <text x="1055" y="692" class="label">media files</text>
-
-  <!-- configuration -->
-  <rect x="885" y="100" width="275" height="86" rx="12" class="card" fill="#ffffff" stroke="#94a3b8"/>
-  <text x="903" y="127" class="box-title">ConfigManager / AppSettings</text>
-  <text x="903" y="149" class="file">utils/config.py</text>
-  <text x="903" y="170" class="detail">Loaded by TeleprompterController</text>
-  <path d="M885 143 H803" class="edge"/>
+  <rect x="55" y="650" width="330" height="105" rx="14" class="card"/>
+  <text x="75" y="682" class="head">Configuration UI</text><text x="75" y="705" class="file">ui_config.py · ui/main_window.py</text><text x="75" y="728" class="body">Valid hierarchical device combinations</text>
+  <rect x="435" y="650" width="330" height="105" rx="14" class="card"/>
+  <text x="455" y="682" class="head">TeleprompterController</text><text x="455" y="705" class="file">app.py</text><text x="455" y="728" class="body">Preview · speech · state coordination</text>
+  <rect x="815" y="650" width="330" height="105" rx="14" class="card"/>
+  <text x="835" y="682" class="head">Existing recording engine</text><text x="835" y="705" class="file">recording/session_controller.py</text><text x="835" y="728" class="body">FFmpeg encode · multiplex · export</text>
+  <path d="M520 597L250 640" class="line"/><path d="M600 597V640" class="line"/><path d="M680 597L950 640" class="line"/>
+  <path d="M385 703H425" class="dash"/><path d="M765 703H805" class="dash"/>
 </svg>

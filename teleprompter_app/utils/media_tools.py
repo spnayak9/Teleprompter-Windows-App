@@ -8,15 +8,39 @@ import logging
 import platform
 import shutil
 import subprocess
+import sys
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DRIVER_DIR = PROJECT_ROOT / "Driver"
+BUNDLED_FFMPEG_DIR = PROJECT_ROOT / "binaries" / "ffmpeg"
 logger = logging.getLogger(__name__)
 
 
 class MediaToolNotFoundError(RuntimeError):
     """A required external executable could not be located."""
+
+
+def media_tool_version(name: str) -> tuple[str, str]:
+    """Resolve a bundled/configured tool and return its first version line."""
+
+    path = resolve_media_tool(name)
+    try:
+        completed = subprocess.run(
+            [path, "-version"],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise MediaToolNotFoundError(f"Could not execute {path}: {exc}") from exc
+    first_line = next((line.strip() for line in completed.stdout.splitlines() if line.strip()), "")
+    if completed.returncode != 0 or not first_line:
+        detail = completed.stderr.strip() or "no version output"
+        raise MediaToolNotFoundError(f"{path} is not a compatible {name} executable: {detail}")
+    return path, first_line
 
 
 def ffmpeg_installation_instructions(system_name: str) -> str:
@@ -94,6 +118,17 @@ def resolve_media_tool(name: str, executable: str | None = None) -> str:
         raise ValueError(f"Unsupported media tool: {name}")
 
     env_name = f"{name.upper()}_PATH"
+    filename = f"{name}.exe" if os.name == "nt" else name
+    bundled_dirs = [DRIVER_DIR, BUNDLED_FFMPEG_DIR]
+    packaged_root = getattr(sys, "_MEIPASS", None)
+    if packaged_root:
+        root = Path(packaged_root)
+        bundled_dirs[0:0] = [root / "Driver", root / "binaries" / "ffmpeg"]
+    for bundled_dir in bundled_dirs:
+        bundled_candidate = bundled_dir / filename
+        if bundled_candidate.is_file():
+            return str(bundled_candidate.resolve())
+
     explicit = executable if executable and executable != name else None
     if explicit:
         candidate = os.path.expandvars(os.path.expanduser(explicit.strip().strip('"')))
@@ -102,13 +137,8 @@ def resolve_media_tool(name: str, executable: str | None = None) -> str:
             return str(Path(found).resolve())
         raise MediaToolNotFoundError(
             f"Cannot find {name} at {candidate!r}. Correct {env_name} to point "
-            f"to {name}.exe, or use the copy in the project Driver folder."
+            f"to {name}.exe, or use a bundled executable."
         )
-
-    filename = f"{name}.exe" if os.name == "nt" else name
-    driver_candidate = DRIVER_DIR / filename
-    if driver_candidate.is_file():
-        return str(driver_candidate.resolve())
 
     override = os.environ.get(env_name)
     if override:

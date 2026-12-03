@@ -38,6 +38,7 @@ class AppSettings:
     scroll_speed: int = 65
     input_mode: str = ""
     background_color: str = "#000000"
+    device_discovery_backend: str = "windows_native"
 
     # Recognition
     # Recognition (Highlighter)

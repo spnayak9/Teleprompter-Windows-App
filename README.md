@@ -19,7 +19,7 @@ Download an offline Vosk model from https://alphacephei.com/vosk/models, unzip i
 
 ### FFmpeg prerequisite (Windows)
 
-Video/audio recording and startup device discovery require the **FFmpeg
+Video/audio recording and legacy device discovery require the **FFmpeg
 executables**, installed separately from Python packages. `ffmpeg-python` is
 only a wrapper; installing it does not provide `ffmpeg.exe` or `ffprobe.exe`.
 
@@ -43,7 +43,15 @@ $env:FFPROBE_PATH = 'C:\ffmpeg\bin\ffprobe.exe'
 Replace these example paths with your extracted files. FFprobe is also found
 automatically beside FFmpeg, so `FFPROBE_PATH` is optional in that layout.
 FFprobe is used for post-recording metadata.
-Missing FFmpeg produces a setup dialog and exits before probing cameras.
+At startup, choose **Windows API — Intelligent Device Discovery** or **FFmpeg —
+Legacy Device Probing**. The native option does not require FFmpeg for discovery,
+although recording and post-processing still do. See
+[`docs/device-discovery.md`](docs/device-discovery.md) for the native DLL build,
+backend behavior, and hardware-validation checklist.
+
+An alternative packaged layout is `binaries/ffmpeg/ffmpeg.exe` and
+`binaries/ffmpeg/ffprobe.exe`. Bundled copies are resolved before configured
+paths and `PATH`.
 
 Python 3.13+ needs `audioop-lts` for the speech resampler; the conditional entry
 in `requirements.txt` installs it on those Python versions.
