@@ -1,22 +1,22 @@
 
-[in#0 @ 000001bc2cc425c0] DirectShow video device options (from video devices)
-[in#0 @ 000001bc2cc425c0]  Pin "Capture" (alternative pin name "Capture")
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=1280x720 fps=15 max s=1280x720 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=nv12  min s=1280x720 fps=15 max s=1280x720 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=320x180 fps=15 max s=320x180 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=nv12  min s=320x180 fps=15 max s=320x180 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=320x240 fps=15 max s=320x240 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=nv12  min s=320x240 fps=15 max s=320x240 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=640x360 fps=15 max s=640x360 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=nv12  min s=640x360 fps=15 max s=640x360 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=640x480 fps=15 max s=640x480 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=nv12  min s=640x480 fps=15 max s=640x480 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=960x540 fps=15 max s=960x540 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=nv12  min s=960x540 fps=15 max s=960x540 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=1280x720 fps=10 max s=1280x720 fps=10
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=320x180 fps=15 max s=320x180 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=320x240 fps=15 max s=320x240 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=640x360 fps=15 max s=640x360 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=640x480 fps=15 max s=640x480 fps=30
-[in#0 @ 000001bc2cc425c0]   pixel_format=yuyv422  min s=960x540 fps=15 max s=960x540 fps=15
+[in#0 @ 0000022d7a2717c0] DirectShow video device options (from video devices)
+[in#0 @ 0000022d7a2717c0]  Pin "Capture" (alternative pin name "Capture")
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=1280x720 fps=15 max s=1280x720 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=nv12  min s=1280x720 fps=15 max s=1280x720 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=320x180 fps=15 max s=320x180 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=nv12  min s=320x180 fps=15 max s=320x180 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=320x240 fps=15 max s=320x240 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=nv12  min s=320x240 fps=15 max s=320x240 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=640x360 fps=15 max s=640x360 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=nv12  min s=640x360 fps=15 max s=640x360 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=640x480 fps=15 max s=640x480 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=nv12  min s=640x480 fps=15 max s=640x480 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=960x540 fps=15 max s=960x540 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=nv12  min s=960x540 fps=15 max s=960x540 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=1280x720 fps=10 max s=1280x720 fps=10
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=320x180 fps=15 max s=320x180 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=320x240 fps=15 max s=320x240 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=640x360 fps=15 max s=640x360 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=640x480 fps=15 max s=640x480 fps=30
+[in#0 @ 0000022d7a2717c0]   pixel_format=yuyv422  min s=960x540 fps=15 max s=960x540 fps=15
 Error opening input file video=Integrated Camera.

@@ -7,11 +7,10 @@ The application asks for a discovery engine before querying hardware on every no
 Build the x64 DLL with Visual Studio 2022 Build Tools (Desktop development with C++), a Windows 10/11 SDK, and CMake 3.21 or newer:
 
 ```powershell
-cmake -S native -B native/build -A x64
-cmake --build native/build --config Release
+powershell -ExecutionPolicy Bypass -File .\tools\build_native.ps1
 ```
 
-The build places `windows_media.dll` in `native/bin/`. Media Foundation enumerates device-advertised camera media types and exact rational frame rates. MMDevice identifies endpoints and defaults; WASAPI reports the shared mix format and validates exclusive PCM combinations. Notification callbacks trigger a background refresh.
+The helper locates the Visual Studio toolchain, configures an x64 CMake build, and places `windows_media.dll` in `native/bin/`. Media Foundation enumerates device-advertised camera media types and exact rational frame rates. MMDevice identifies endpoints and defaults; WASAPI reports the shared mix format and validates exclusive PCM combinations. Notification callbacks trigger a background refresh.
 
 ## FFmpeg legacy backend
 

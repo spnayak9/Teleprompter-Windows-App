@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 from teleprompter_app.device_discovery.backend_factory import BackendFactory
 from teleprompter_app.device_discovery.capability_models import FrameRate
 from teleprompter_app.device_discovery.windows_native_backend import WindowsNativeBackend
+from native.bindings import WindowsMediaBindings
 from teleprompter_app.ui.backend_selection_dialog import (
     BackendSelectionDialog,
     discover_with_progress,
@@ -114,6 +115,12 @@ class DeviceDiscoveryTests(unittest.TestCase):
     def test_fractional_rate_is_not_rounded(self):
         rate = FrameRate(30000, 1001)
         self.assertAlmostEqual(rate.value, 29.97002997)
+
+    def test_missing_native_dll_message_has_build_action(self):
+        with patch("native.bindings.dll_candidates", return_value=()):
+            available, detail = WindowsMediaBindings.availability()
+        self.assertFalse(available)
+        self.assertIn("tools\\build_native.ps1", detail)
 
     def test_native_payload_preserves_capability_relationship(self):
         backend = WindowsNativeBackend(_FakeBindings())

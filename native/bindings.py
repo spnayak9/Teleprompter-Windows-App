@@ -58,7 +58,11 @@ class WindowsMediaBindings:
             return False, "The native backend requires 64-bit Python."
         path = next((candidate for candidate in dll_candidates() if candidate.is_file()), None)
         if not path:
-            return False, "64-bit windows_media.dll is missing from native/bin/."
+            return False, (
+                "64-bit windows_media.dll is missing from native/bin/. Install Visual Studio "
+                "2022 Build Tools with Desktop development with C++, then run "
+                "powershell -ExecutionPolicy Bypass -File .\\tools\\build_native.ps1."
+            )
         try:
             binding = cls(path)
             version = binding.version()

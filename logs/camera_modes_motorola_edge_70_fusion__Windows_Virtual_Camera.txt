@@ -1,6 +1,6 @@
 
-[in#0 @ 000002243a112280] DirectShow video device options (from video devices)
-[in#0 @ 000002243a112280]  Pin "Output0" (alternative pin name "Output0")
-[in#0 @ 000002243a112280]   pixel_format=yuyv422  min s=1280x720 fps=30 max s=1280x720 fps=30
-[in#0 @ 000002243a112280]   pixel_format=nv12  min s=1280x720 fps=30 max s=1280x720 fps=30
+[in#0 @ 00000262fa457880] DirectShow video device options (from video devices)
+[in#0 @ 00000262fa457880]  Pin "Output0" (alternative pin name "Output0")
+[in#0 @ 00000262fa457880]   pixel_format=yuyv422  min s=1280x720 fps=30 max s=1280x720 fps=30
+[in#0 @ 00000262fa457880]   pixel_format=nv12  min s=1280x720 fps=30 max s=1280x720 fps=30
 Error opening input file video=motorola edge 70 fusion (Windows Virtual Camera).
