@@ -1,5 +1,6 @@
-python
-__pycache__
-.venv
-logs
+__pycache__/
+*.py[cod]
+/.venv/
+/Driver/
+/logs/
 full_system_profile.txt

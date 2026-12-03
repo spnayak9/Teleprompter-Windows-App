@@ -10,10 +10,14 @@ names that the UI can use to populate constrained selectors.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from dataclasses import dataclass, field
 from typing import List, Optional, Set, Dict
+
+from teleprompter_app.utils.media_tools import (
+    MediaToolNotFoundError,
+    resolve_media_tool,
+)
 
 
 @dataclass(slots=True)
@@ -27,11 +31,11 @@ class FFmpegCapabilities:
 
 
 def _find_ffmpeg() -> str:
-    # Prefer explicit ffmpeg on PATH; fall back to plain 'ffmpeg'
-    if shutil.which("ffmpeg"):
-        return "ffmpeg"
-    # last resort: raise
-    raise RuntimeError("ffmpeg not found on PATH")
+    """Use the same bundled-first resolver as recording and startup."""
+    try:
+        return resolve_media_tool("ffmpeg")
+    except MediaToolNotFoundError as exc:
+        raise RuntimeError(str(exc)) from exc
 
 
 def _run(cmd: List[str]) -> str:
@@ -222,7 +226,10 @@ def probe_system(ffmpeg_path: Optional[str] = None, timeout: int = 8) -> SystemP
     
     # Step 2: Try to get FFmpeg device names and modes (Authoritative Source)
     try:
-        path = ffmpeg_path or ("ffmpeg" if shutil.which("ffmpeg") else None)
+        try:
+            path = resolve_media_tool("ffmpeg", ffmpeg_path)
+        except MediaToolNotFoundError:
+            path = None
         if path:
             out = _run_quiet([path, '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy'], timeout=timeout)
             devs = _parse_list_devices(out)

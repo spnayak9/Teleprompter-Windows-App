@@ -11,6 +11,7 @@ import subprocess
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DRIVER_DIR = PROJECT_ROOT / "Driver"
 logger = logging.getLogger(__name__)
 
 
@@ -23,9 +24,9 @@ def ffmpeg_installation_instructions(system_name: str) -> str:
     normalized = system_name.strip().lower()
     if normalized == "windows":
         return (
-            "Install FFmpeg from https://ffmpeg.org/download.html, then add its "
-            "bin folder to PATH, set FFMPEG_PATH to ffmpeg.exe, or place the "
-            "executables in tools/ffmpeg/bin/."
+            "Place ffmpeg.exe, ffprobe.exe, and ffplay.exe in the project's "
+            "Driver folder. Alternatively, install FFmpeg from "
+            "https://ffmpeg.org/download.html and configure PATH."
         )
     if normalized == "darwin":
         return "Install FFmpeg on macOS with `brew install ffmpeg`, then restart the app."
@@ -84,27 +85,42 @@ def _find_with_windows_where(name: str) -> str | None:
 
 
 def resolve_media_tool(name: str, executable: str | None = None) -> str:
-    """Honor explicit paths/env overrides, then bundled binaries, then PATH.
+    """Use an explicit path or the project Driver folder before fallbacks.
 
-    FFprobe also searches beside the resolved FFmpeg executable. An invalid
-    explicit override is an error, rather than silently using another build.
+    The repository's Driver folder is authoritative over environment variables
+    and PATH. FFprobe also searches beside a resolved fallback FFmpeg binary.
     """
-    if name not in {"ffmpeg", "ffprobe"}:
+    if name not in {"ffmpeg", "ffprobe", "ffplay"}:
         raise ValueError(f"Unsupported media tool: {name}")
 
     env_name = f"{name.upper()}_PATH"
-    override = executable if executable and executable != name else os.environ.get(env_name)
+    explicit = executable if executable and executable != name else None
+    if explicit:
+        candidate = os.path.expandvars(os.path.expanduser(explicit.strip().strip('"')))
+        found = shutil.which(candidate)
+        if found:
+            return str(Path(found).resolve())
+        raise MediaToolNotFoundError(
+            f"Cannot find {name} at {candidate!r}. Correct {env_name} to point "
+            f"to {name}.exe, or use the copy in the project Driver folder."
+        )
+
+    filename = f"{name}.exe" if os.name == "nt" else name
+    driver_candidate = DRIVER_DIR / filename
+    if driver_candidate.is_file():
+        return str(driver_candidate.resolve())
+
+    override = os.environ.get(env_name)
     if override:
         candidate = os.path.expandvars(os.path.expanduser(override.strip().strip('"')))
         found = shutil.which(candidate)
         if found:
             return str(Path(found).resolve())
         raise MediaToolNotFoundError(
-            f"Cannot find {name} at {candidate!r}. Correct {env_name} to point "
-            f"to {name}.exe, or unset it to use automatic discovery."
+            f"Cannot find {name} at {candidate!r}. Correct {env_name}, unset it, "
+            "or restore the executable in the project Driver folder."
         )
 
-    filename = f"{name}.exe" if os.name == "nt" else name
     candidates = []
     if name == "ffprobe":
         try:
@@ -124,8 +140,8 @@ def resolve_media_tool(name: str, executable: str | None = None) -> str:
         return found
     raise MediaToolNotFoundError(
         f"{name} was not found. Install/extract the FFmpeg Windows binaries "
-        f"and set {env_name} to the full path of {name}.exe, add their bin "
-        "folder to PATH, or place them in tools/ffmpeg/bin under this project. "
+        f"and place {name}.exe in the project Driver folder, set {env_name} "
+        "to its full path, or add the FFmpeg bin folder to PATH. "
         "Restart the app after configuring the path. The ffmpeg-python pip "
         "package does not install these executables. See README.md."
     )

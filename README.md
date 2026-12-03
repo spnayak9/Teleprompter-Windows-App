@@ -23,10 +23,17 @@ Video/audio recording and startup device discovery require the **FFmpeg
 executables**, installed separately from Python packages. `ffmpeg-python` is
 only a wrapper; installing it does not provide `ffmpeg.exe` or `ffprobe.exe`.
 
-Obtain a Windows build through https://ffmpeg.org/download.html and extract it.
-Either add its `bin` directory to PATH (then reopen your terminal), place
-`ffmpeg.exe` and `ffprobe.exe` in `tools/ffmpeg/bin/` under this project, or set
-their paths in the PowerShell session used to launch the app:
+This repository uses the bundled executables in `Driver/` by default:
+
+```text
+Driver/ffmpeg.exe
+Driver/ffprobe.exe
+Driver/ffplay.exe
+```
+
+The `Driver/` copies take priority over environment variables and PATH. If a
+bundled executable is unavailable, the app can still use an explicit path,
+the legacy `tools/ffmpeg/bin/` location, or PATH as a fallback:
 
 ```powershell
 $env:FFMPEG_PATH = 'C:\ffmpeg\bin\ffmpeg.exe'
@@ -35,8 +42,7 @@ $env:FFPROBE_PATH = 'C:\ffmpeg\bin\ffprobe.exe'
 
 Replace these example paths with your extracted files. FFprobe is also found
 automatically beside FFmpeg, so `FFPROBE_PATH` is optional in that layout.
-Explicit paths take priority over bundled tools and PATH; an invalid override
-produces a setup message. FFprobe is used for post-recording metadata.
+FFprobe is used for post-recording metadata.
 Missing FFmpeg produces a setup dialog and exits before probing cameras.
 
 Python 3.13+ needs `audioop-lts` for the speech resampler; the conditional entry

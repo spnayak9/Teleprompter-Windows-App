@@ -13,6 +13,9 @@ class MediaToolTests(unittest.TestCase):
         env = patch.dict(os.environ, {"FFMPEG_PATH": "", "FFPROBE_PATH": ""})
         env.start()
         self.addCleanup(env.stop)
+        driver = patch.object(media_tools, "DRIVER_DIR", Path.cwd() / "missing-test-driver")
+        driver.start()
+        self.addCleanup(driver.stop)
         self.binary = Path.cwd() / "example tools" / "ffmpeg.exe"
 
     def test_environment_path_with_spaces(self):
@@ -43,6 +46,24 @@ class MediaToolTests(unittest.TestCase):
         with patch.object(media_tools.shutil, "which", return_value=str(bundled)) as which:
             self.assertEqual(media_tools.resolve_media_tool("ffmpeg"), str(bundled))
             which.assert_called_once_with(str(bundled))
+
+    def test_driver_folder_precedes_environment_and_path(self):
+        driver = media_tools.PROJECT_ROOT / "Driver"
+        expected = driver / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+        with patch.object(media_tools, "DRIVER_DIR", driver), patch.dict(
+            os.environ, {"FFMPEG_PATH": "C:/wrong/ffmpeg.exe"}
+        ), patch.object(media_tools.shutil, "which") as which:
+            resolved = media_tools.resolve_media_tool("ffmpeg")
+
+        self.assertEqual(resolved, str(expected.resolve()))
+        which.assert_not_called()
+
+    def test_driver_folder_resolves_all_three_programs(self):
+        driver = media_tools.PROJECT_ROOT / "Driver"
+        with patch.object(media_tools, "DRIVER_DIR", driver):
+            for name in ("ffmpeg", "ffprobe", "ffplay"):
+                expected = driver / (f"{name}.exe" if os.name == "nt" else name)
+                self.assertEqual(media_tools.resolve_media_tool(name), str(expected.resolve()))
 
     def test_path_fallback(self):
         with patch.object(media_tools.shutil, "which", side_effect=[None, str(self.binary)]):
@@ -100,8 +121,8 @@ class MediaToolTests(unittest.TestCase):
 
         message = str(raised.exception)
         self.assertIn("not found on Windows", message)
-        self.assertIn("FFMPEG_PATH", message)
-        self.assertIn("tools/ffmpeg/bin/", message)
+        self.assertIn("Driver folder", message)
+        self.assertIn("ffprobe.exe", message)
 
     def test_ffmpeg_check_gives_linux_install_command(self):
         with patch.object(
