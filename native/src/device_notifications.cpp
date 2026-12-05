@@ -6,7 +6,9 @@
 
 #include <dbt.h>
 #include <devguid.h>
+#include <initguid.h>
 #include <mmdeviceapi.h>
+#include <wiaintfc.h>
 #include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;

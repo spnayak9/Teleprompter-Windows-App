@@ -7,6 +7,7 @@
 
 #include <combaseapi.h>
 #include <mfapi.h>
+#include <mferror.h>
 
 namespace {
 std::mutex state_mutex;

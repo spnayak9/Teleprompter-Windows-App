@@ -16,6 +16,7 @@ add_library(windows_media SHARED
     src/media_capabilities.cpp
 )
 target_compile_features(windows_media PRIVATE cxx_std_17)
+target_compile_options(windows_media PRIVATE /EHsc)
 target_compile_definitions(windows_media PRIVATE
     WINDOWS_MEDIA_EXPORTS
     UNICODE

@@ -4,7 +4,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $nativeRoot = Join-Path $projectRoot 'native'
-$buildRoot = Join-Path $nativeRoot 'build'
+$buildRoot = Join-Path $nativeRoot 'build-ninja'
 $expectedDll = Join-Path $nativeRoot 'bin\windows_media.dll'
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 
@@ -28,11 +28,27 @@ if (Test-Path -LiteralPath $bundledCmake) {
     $cmake = $cmakeCommand.Source
 }
 
-& $cmake -S $nativeRoot -B $buildRoot -A x64
-if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed with exit code $LASTEXITCODE." }
+$vcvars = Join-Path $installation 'VC\Auxiliary\Build\vcvars64.bat'
+$bundledNinja = Join-Path $installation 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe'
+if (-not (Test-Path -LiteralPath $vcvars)) {
+    throw 'The Visual C++ x64 developer environment is incomplete. Add Desktop development with C++ in Visual Studio Installer.'
+}
+if (Test-Path -LiteralPath $bundledNinja) {
+    $ninja = $bundledNinja
+} else {
+    $ninjaCommand = Get-Command ninja.exe -ErrorAction SilentlyContinue
+    if (-not $ninjaCommand) {
+        throw 'Ninja was not found. Add the C++ CMake tools for Windows component to Visual Studio Build Tools.'
+    }
+    $ninja = $ninjaCommand.Source
+}
 
-& $cmake --build $buildRoot --config Release
-if ($LASTEXITCODE -ne 0) { throw "Native build failed with exit code $LASTEXITCODE." }
+# Run inside the Visual C++ developer environment. Ninja avoids an MSBuild
+# failure seen in launchers that supply both Path and PATH environment keys.
+$command = 'call "{0}" && "{1}" -S "{2}" -B "{3}" -G Ninja -DCMAKE_MAKE_PROGRAM="{4}" -DCMAKE_BUILD_TYPE=Release && "{1}" --build "{3}"' -f `
+    $vcvars, $cmake, $nativeRoot, $buildRoot, $ninja
+& cmd.exe /d /s /c $command
+if ($LASTEXITCODE -ne 0) { throw "Native configuration or build failed with exit code $LASTEXITCODE." }
 
 if (-not (Test-Path -LiteralPath $expectedDll)) {
     throw "Build completed but the expected DLL was not created at $expectedDll."
