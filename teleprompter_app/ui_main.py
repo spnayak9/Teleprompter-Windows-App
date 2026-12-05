@@ -18,18 +18,33 @@ from PySide6.QtWidgets import (
     QPushButton,
     QComboBox,
     QGroupBox,
+    QSizePolicy,
     QStackedLayout,
 )
 import numpy as np
+
+
+class PreviewLabel(QLabel):
+    """Camera layer whose frame dimensions never influence window layout."""
+
+    def sizeHint(self) -> QSize:
+        return QSize(0, 0)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, 0)
 
 
 class PreviewOverlay(QWidget):
     def __init__(self, teleprompter_widget: QWidget, parent=None) -> None:
         super().__init__(parent)
         self.teleprompter = teleprompter_widget
-        self.preview_label = QLabel()
+        self.preview_label = PreviewLabel()
         self.preview_label.setScaledContents(True)
-        self.preview_label.setSizePolicy(self.teleprompter.sizePolicy())
+        self.preview_label.setSizePolicy(
+            QSizePolicy.Policy.Ignored,
+            QSizePolicy.Policy.Ignored,
+        )
+        self.preview_label.setMinimumSize(0, 0)
         self.preview_label.hide()
         
         # let mouse events pass through to the teleprompter widget
