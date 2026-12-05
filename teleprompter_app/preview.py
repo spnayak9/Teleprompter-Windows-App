@@ -10,6 +10,16 @@ from PySide6.QtGui import QImage
 logger = logging.getLogger(__name__)
 
 
+def release_capture_safely(capture: cv2.VideoCapture) -> None:
+    """Release a camera without letting driver shutdown errors escape the thread."""
+    try:
+        capture.release()
+    except cv2.error as exc:
+        logger.warning("OpenCV camera release failed during shutdown: %s", exc)
+    except Exception:
+        logger.warning("Camera release failed during shutdown", exc_info=True)
+
+
 class PreviewWorker(QThread):
     frame_ready = Signal(QImage)
     fps_ready = Signal(float)
@@ -71,7 +81,7 @@ class PreviewWorker(QThread):
             self.error.emit(str(exc))
         finally:
             self._running = False
-            cap.release()
+            release_capture_safely(cap)
             logger.info("Preview worker stopped and camera released")
 
     def request_stop(self) -> None:
@@ -148,4 +158,4 @@ class PreviewController(QObject):
         return self._worker is not None and self._worker.isRunning()
 
 
-__all__ = ["PreviewWorker", "PreviewController"]
+__all__ = ["PreviewWorker", "PreviewController", "release_capture_safely"]

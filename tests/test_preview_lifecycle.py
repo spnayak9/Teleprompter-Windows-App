@@ -5,11 +5,23 @@ from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from teleprompter_app.preview import PreviewController
+import cv2
+
+from teleprompter_app.preview import PreviewController, release_capture_safely
 from teleprompter_app.recording.ffmpeg_process import FFmpegProcessWorker
 
 
 class PreviewLifecycleTests(unittest.TestCase):
+    def test_camera_release_error_does_not_escape_shutdown(self):
+        capture = Mock()
+        capture.release.side_effect = cv2.error("camera driver already stopped")
+
+        with self.assertLogs("teleprompter_app.preview", level="WARNING") as logs:
+            release_capture_safely(capture)
+
+        capture.release.assert_called_once_with()
+        self.assertIn("OpenCV camera release failed", logs.output[0])
+
     def test_ffmpeg_preview_reader_reassembles_partial_pipe_reads(self):
         class PartialStream(BytesIO):
             def read(self, size=-1):
