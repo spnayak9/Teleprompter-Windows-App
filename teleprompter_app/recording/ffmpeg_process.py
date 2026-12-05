@@ -3,10 +3,12 @@ from __future__ import annotations
 import logging
 import subprocess
 import re
+import threading
 import time
 from collections import deque
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
+from PySide6.QtGui import QImage
 
 logger = logging.getLogger(__name__)
 
@@ -37,11 +39,18 @@ class FFmpegProcessWorker(QObject):
     stopped = Signal(int)
     error = Signal(str)
     performance_warning = Signal(str)
+    frame_ready = Signal(QImage)
 
-    def __init__(self, cmd: list[str], kind: str = "ffmpeg") -> None:
+    def __init__(
+        self,
+        cmd: list[str],
+        kind: str = "ffmpeg",
+        preview_size: tuple[int, int] | None = None,
+    ) -> None:
         super().__init__()
         self.cmd = cmd
         self.kind = kind
+        self.preview_size = preview_size
         self.process: subprocess.Popen | None = None
         self._stop_requested = False
         self._stderr_tail: deque[str] = deque(maxlen=80)
@@ -49,6 +58,46 @@ class FFmpegProcessWorker(QObject):
         self._last_frame_change_time = time.time()
         self._last_log_time = 0
         self._low_speed_count = 0
+        self._preview_thread: threading.Thread | None = None
+
+    @staticmethod
+    def _read_exact(stream, size: int) -> bytes:
+        chunks: list[bytes] = []
+        remaining = size
+        while remaining > 0:
+            chunk = stream.read(remaining)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+
+    def _read_preview_frames(self) -> None:
+        if self.process is None or self.process.stdout is None or self.preview_size is None:
+            return
+        width, height = self.preview_size
+        frame_bytes = width * height * 3
+        try:
+            # Continue draining until FFmpeg closes stdout. Stopping early can
+            # fill the pipe while FFmpeg flushes, forcing process termination
+            # before the MKV trailer is written.
+            while True:
+                data = self._read_exact(self.process.stdout, frame_bytes)
+                if len(data) != frame_bytes:
+                    break
+                if self._stop_requested:
+                    continue
+                image = QImage(
+                    data,
+                    width,
+                    height,
+                    width * 3,
+                    QImage.Format.Format_BGR888,
+                ).copy()
+                self.frame_ready.emit(image)
+        except Exception:
+            if not self._stop_requested:
+                logger.exception("FFmpeg preview reader failed")
 
     @Slot()
     def run(self) -> None:
@@ -58,11 +107,8 @@ class FFmpegProcessWorker(QObject):
             self.process = subprocess.Popen(
                 self.cmd,
                 stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
+                stdout=subprocess.PIPE if self.preview_size else subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
                 creationflags=subprocess.CREATE_NO_WINDOW
                 if hasattr(subprocess, "CREATE_NO_WINDOW")
                 else 0,
@@ -70,10 +116,18 @@ class FFmpegProcessWorker(QObject):
 
             self.started.emit()
 
+            if self.preview_size is not None:
+                self._preview_thread = threading.Thread(
+                    target=self._read_preview_frames,
+                    name="ffmpeg-preview-reader",
+                    daemon=True,
+                )
+                self._preview_thread.start()
+
             assert self.process.stderr is not None
 
             for line in self.process.stderr:
-                line = line.rstrip()
+                line = line.decode("utf-8", errors="replace").rstrip()
                 if line:
                     self._stderr_tail.append(line)
                     self._parse_progress(line)
@@ -83,6 +137,8 @@ class FFmpegProcessWorker(QObject):
                     break
 
             code = normalize_return_code(self.process.wait())
+            if self._preview_thread is not None:
+                self._preview_thread.join(timeout=2)
 
             if code != 0 and not self._stop_requested:
                 tail = "\n".join(self._stderr_tail)
@@ -151,7 +207,7 @@ class FFmpegProcessWorker(QObject):
 
         try:
             if self.process.stdin:
-                self.process.stdin.write("q\n")
+                self.process.stdin.write(b"q\n")
                 self.process.stdin.flush()
             self.process.wait(timeout=8)
         except Exception:
@@ -167,11 +223,18 @@ class FFmpegProcessController(QObject):
     stopped = Signal(int)
     error = Signal(str)
     performance_warning = Signal(str)
+    frame_ready = Signal(QImage)
 
-    def __init__(self, cmd: list[str], kind: str = "ffmpeg") -> None:
+    def __init__(
+        self,
+        cmd: list[str],
+        kind: str = "ffmpeg",
+        preview_size: tuple[int, int] | None = None,
+    ) -> None:
         super().__init__()
         self.cmd = cmd
         self.kind = kind
+        self.preview_size = preview_size
         self.thread: QThread | None = None
         self.worker: FFmpegProcessWorker | None = None
 
@@ -180,7 +243,11 @@ class FFmpegProcessController(QObject):
             raise RuntimeError("FFmpeg process already running")
 
         self.thread = QThread()
-        self.worker = FFmpegProcessWorker(self.cmd, kind=self.kind)
+        self.worker = FFmpegProcessWorker(
+            self.cmd,
+            kind=self.kind,
+            preview_size=self.preview_size,
+        )
 
         self.worker.moveToThread(self.thread)
 
@@ -189,6 +256,7 @@ class FFmpegProcessController(QObject):
         self.worker.stopped.connect(self.stopped)
         self.worker.error.connect(self.error)
         self.worker.performance_warning.connect(self.performance_warning)
+        self.worker.frame_ready.connect(self.frame_ready)
 
         self.worker.stopped.connect(self.thread.quit)
         self.worker.stopped.connect(self.worker.deleteLater)

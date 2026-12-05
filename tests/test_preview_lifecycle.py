@@ -1,12 +1,35 @@
 """Preview thread ownership regressions."""
 
 import unittest
+from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from teleprompter_app.preview import PreviewController
+from teleprompter_app.recording.ffmpeg_process import FFmpegProcessWorker
 
 
 class PreviewLifecycleTests(unittest.TestCase):
+    def test_ffmpeg_preview_reader_reassembles_partial_pipe_reads(self):
+        class PartialStream(BytesIO):
+            def read(self, size=-1):
+                return super().read(min(size, 2))
+
+        self.assertEqual(
+            FFmpegProcessWorker._read_exact(PartialStream(b"abcdef"), 6),
+            b"abcdef",
+        )
+
+    def test_ffmpeg_preview_reader_drains_pipe_after_stop(self):
+        stream = BytesIO(b"abcdef")
+        worker = FFmpegProcessWorker([], preview_size=(1, 1))
+        worker.process = SimpleNamespace(stdout=stream)
+        worker._stop_requested = True
+
+        worker._read_preview_frames()
+
+        self.assertEqual(stream.tell(), 6)
+
     def test_nonblocking_stop_retains_running_worker_until_finished(self):
         controller = PreviewController()
         worker = Mock()

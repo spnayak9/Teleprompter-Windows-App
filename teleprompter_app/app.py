@@ -28,6 +28,7 @@ from teleprompter_app.recording.script_subtitle_generator import ScriptSubtitleG
 from teleprompter_app.recording.subtitle_timeline import SubtitleTimeline
 from teleprompter_app.utils.config import AppSettings, ConfigManager, SubtitleTimingMode
 from teleprompter_app.recording.media_probe import write_ffprobe_json
+from teleprompter_app.recording.ffmpeg_commands import bounded_preview_size
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +142,7 @@ class TeleprompterController(QObject):
         self.recording_session.stopped.connect(self._on_recording_stopped)
         self.recording_session.error.connect(self._on_recording_error)
         self.recording_session.performance_warning.connect(self._on_performance_warning)
+        self.recording_session.preview_frame_ready.connect(self.window.preview_overlay.set_frame)
         
         # Recognition -> Controller/UI
         self.recognition_bridge.result_ready.connect(self._on_recognition_result)
@@ -537,6 +539,15 @@ class TeleprompterController(QObject):
         except Exception:
             logger.exception("Could not pause preview before video recording")
 
+    def _handoff_preview_to_recording(self) -> None:
+        """Release the camera while retaining its last frame until FFmpeg takes over."""
+        self._restart_preview_after_recording = False
+        if self.preview_controller and self.preview_controller.is_running():
+            self._restart_preview_after_recording = True
+            self.preview_controller.stop(wait=True)
+        self.window.preview_overlay.set_preview_paused(False)
+        self.window.set_status("Switching live preview to the recording camera stream...")
+
     def _ensure_recognition_for_recording(self) -> None:
         if self.recognizer is None or not self.recognizer.is_running:
             self._recognition_started_by_recording = True
@@ -707,9 +718,30 @@ class TeleprompterController(QObject):
             preview_camera = self._resolve_preview_camera(self.settings)
 
             # 3. Handle Preview Conflict
+            recording_preview_size = None
             if mode_spec.video:
                 if self._same_camera(recording_camera, preview_camera):
-                    self._pause_preview_for_recording("Preview paused: Recording uses the same camera")
+                    native_shared_preview = (
+                        self.system_profile.discovery_backend == "windows_native"
+                        and self.settings.preview_enabled_during_recording
+                        and self.settings.preview_background_mode == "camera"
+                    )
+                    if native_shared_preview:
+                        preview_sizes = {
+                            "240p": (426, 240),
+                            "360p": (640, 360),
+                            "480p": (854, 480),
+                            "720p": (1280, 720),
+                        }
+                        recording_preview_size = bounded_preview_size(
+                            preview_sizes.get(
+                                self.settings.preview_resolution,
+                                (640, 360),
+                            )
+                        )
+                        self._handoff_preview_to_recording()
+                    else:
+                        self._pause_preview_for_recording("Preview paused: Recording uses the same camera")
                 else:
                     # If preview is enabled, ensure it's running on its own camera
                     self._update_preview_state()
@@ -781,6 +813,7 @@ class TeleprompterController(QObject):
                 settings=self.settings,
                 camera=recording_camera,
                 paths=paths,
+                preview_size=recording_preview_size,
             )
             
             self.window.main_controls.set_recording_state(True)
@@ -800,6 +833,9 @@ class TeleprompterController(QObject):
             
             if paths:
                 self._cleanup_failed_recording_paths(paths)
+
+            if self._restart_preview_after_recording:
+                self._schedule_preview_restart()
 
             QMessageBox.critical(self.window, "Recording Error", str(e))
 

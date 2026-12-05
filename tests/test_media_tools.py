@@ -164,6 +164,39 @@ class MediaToolTests(unittest.TestCase):
         self.assertEqual(video[0], str(self.binary))
         self.assertEqual(audio[0], str(self.binary))
 
+    def test_video_command_can_return_live_preview_from_same_input(self):
+        from teleprompter_app.recording import ffmpeg_commands
+        from teleprompter_app.system_profile import CameraProfile
+        from teleprompter_app.utils.config import AppSettings
+
+        settings = AppSettings(video_encoder_type="copy", video_codec_mode="copy")
+        camera = CameraProfile("Test camera", "Test camera", 0)
+        with patch.object(ffmpeg_commands, "resolve_media_tool", return_value=str(self.binary)):
+            command = ffmpeg_commands.build_video_command(
+                "ffmpeg",
+                settings,
+                camera,
+                Path("test.mkv"),
+                preview_size=(640, 360),
+            )
+
+        output_index = command.index("test.mkv")
+        self.assertEqual(command[output_index + 1:output_index + 5], ["-map", "0:v:0", "-an", "-vf"])
+        self.assertIn("scale=640:360", command)
+        self.assertEqual(command[-2:], ["rawvideo", "pipe:1"])
+        self.assertNotIn("-use_wallclock_as_timestamps", command)
+        output_index = command.index("test.mkv")
+        fps_mode_index = command.index("-fps_mode")
+        self.assertLess(fps_mode_index, output_index)
+        self.assertEqual(command[fps_mode_index:fps_mode_index + 2], ["-fps_mode", "cfr"])
+
+    def test_recording_preview_is_bounded_without_changing_aspect_ratio(self):
+        from teleprompter_app.recording.ffmpeg_commands import bounded_preview_size
+
+        self.assertEqual(bounded_preview_size((1280, 720)), (640, 360))
+        self.assertEqual(bounded_preview_size((640, 360)), (640, 360))
+        self.assertEqual(bounded_preview_size((854, 480)), (640, 358))
+
 
 if __name__ == "__main__":
     unittest.main()

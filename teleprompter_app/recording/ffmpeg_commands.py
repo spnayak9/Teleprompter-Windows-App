@@ -14,6 +14,19 @@ VIDEO_SUFFIXES = {".mkv", ".mp4", ".avi", ".mov", ".webm"}
 AUDIO_SUFFIXES = {".flac", ".mp3", ".wav", ".m4a", ".aac", ".opus"}
 
 
+def bounded_preview_size(
+    requested: tuple[int, int],
+    maximum: tuple[int, int] = (640, 360),
+) -> tuple[int, int]:
+    """Limit live preview bandwidth while preserving aspect ratio and even sizes."""
+    width, height = requested
+    max_width, max_height = maximum
+    scale = min(1.0, max_width / width, max_height / height)
+    fitted_width = max(2, int(width * scale) // 2 * 2)
+    fitted_height = max(2, int(height * scale) // 2 * 2)
+    return fitted_width, fitted_height
+
+
 # ---------------------------------------------------------------------------
 # Encoder argument builders
 # ---------------------------------------------------------------------------
@@ -174,6 +187,7 @@ def build_video_command(
     settings: AppSettings,
     camera: CameraProfile,
     output_path: Path,
+    preview_size: tuple[int, int] | None = None,
 ) -> list[str]:
     output_path = Path(output_path)
     if output_path.suffix.lower() not in VIDEO_SUFFIXES:
@@ -195,7 +209,6 @@ def build_video_command(
         "-hide_banner",
         "-y",
         "-fflags", "+genpts",
-        "-use_wallclock_as_timestamps", "1",
         "-f", "dshow",
         "-rtbufsize", rtbuf,
         "-thread_queue_size", str(queue),
@@ -214,10 +227,26 @@ def build_video_command(
     cmd.extend(build_video_encoder_args(settings))
 
     # Sync and metadata
-    cmd.extend(["-fps_mode", "passthrough"])
+    # DirectShow sources can deliver repeated or irregular timestamps under
+    # load. Rebuild a stable output timeline instead of preserving those gaps.
+    cmd.extend(["-r", str(settings.fps), "-fps_mode", "cfr"])
     cmd.extend(_video_metadata_args(settings))
 
     cmd.append(str(output_path))
+
+    # A second output from the same DirectShow input keeps the viewfinder live
+    # without opening the physical camera a second time. Raw BGR frames are
+    # consumed by FFmpegProcessWorker and never written to disk.
+    if preview_size is not None:
+        preview_width, preview_height = preview_size
+        cmd.extend([
+            "-map", "0:v:0",
+            "-an",
+            "-vf", f"scale={preview_width}:{preview_height}",
+            "-pix_fmt", "bgr24",
+            "-f", "rawvideo",
+            "pipe:1",
+        ])
     logger.debug("Video command: %s", " ".join(cmd))
     return cmd
 

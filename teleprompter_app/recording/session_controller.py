@@ -4,6 +4,7 @@ import logging
 from dataclasses import dataclass
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
 
 from teleprompter_app.utils.config import AppSettings
 from teleprompter_app.recording.ffmpeg_commands import (
@@ -70,6 +71,7 @@ class RecordingSessionController(QObject):
     stopped = Signal()
     error = Signal(str)
     performance_warning = Signal(str)
+    preview_frame_ready = Signal(QImage)
 
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         super().__init__()
@@ -85,6 +87,7 @@ class RecordingSessionController(QObject):
         settings: AppSettings,
         camera: CameraProfile | None,
         paths: RecordingSessionPaths,
+        preview_size: tuple[int, int] | None = None,
     ) -> RecordingModeSpec:
         mode_key = normalize_recording_mode(settings.recording_mode)
         spec = MODE_MAP.get(mode_key)
@@ -116,11 +119,17 @@ class RecordingSessionController(QObject):
                 settings,
                 camera,
                 paths.video_path,
+                preview_size=preview_size,
             )
-            self.video_process = FFmpegProcessController(video_cmd, kind="video")
+            self.video_process = FFmpegProcessController(
+                video_cmd,
+                kind="video",
+                preview_size=preview_size,
+            )
             self.video_process.error.connect(self._on_process_error)
             self.video_process.stopped.connect(self._on_process_stopped)
             self.video_process.performance_warning.connect(self.performance_warning)
+            self.video_process.frame_ready.connect(self.preview_frame_ready)
             self._running_processes += 1
             self.video_process.start()
 
