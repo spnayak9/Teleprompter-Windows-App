@@ -67,6 +67,56 @@ class SubtitlePresetTests(unittest.TestCase):
             self.assertEqual(dialog.speech_max_active.value(), 7000)
             dialog.close()
 
+    def test_smooth_large_model_preset_matches_requested_settings(self):
+        with TemporaryDirectory() as directory:
+            dialog = self._dialog(directory)
+            dialog.subtitle_preset.setCurrentIndex(
+                dialog.subtitle_preset.findData("smooth_large_models")
+            )
+
+            self.assertEqual(
+                dialog.subtitle_preset.currentText(),
+                "Smooth Highlighting for Large Models",
+            )
+            self.assertEqual(dialog.subtitle_mode.currentData(), "both")
+            self.assertEqual(
+                dialog.subtitle_timing_mode.currentData(),
+                SubtitleTimingMode.SPEECH_ASSISTED,
+            )
+            self.assertTrue(dialog.speech_partial.isChecked())
+            self.assertTrue(dialog.speech_grammar.isChecked())
+            self.assertEqual(dialog.speech_debounce.value(), 250)
+            self.assertEqual(dialog.speech_window.value(), 15)
+            self.assertEqual(dialog.speech_fuzzy.value(), 5)
+            self.assertEqual(dialog.speech_preset.currentText(), "Balanced")
+            self.assertEqual(dialog.speech_language.currentData(), "en-in")
+            self.assertEqual(dialog.speech_model_type.currentData(), "large")
+            self.assertEqual(dialog.speech_fillers.text(), "[um], [uh]")
+            self.assertEqual(dialog.speech_block.currentText(), "128")
+            self.assertTrue(dialog.speech_instant.isChecked())
+            self.assertEqual(dialog.speech_beam.value(), 15.0)
+            self.assertEqual(dialog.speech_max_active.value(), 7000)
+            self.assertEqual(dialog.speech_match_min.value(), 1)
+            self.assertEqual(dialog.speech_lookahead.value(), 7)
+            dialog.close()
+
+    def test_smooth_large_model_filler_words_survive_reload(self):
+        with TemporaryDirectory() as directory:
+            settings_path = Path(directory) / "settings.json"
+            ConfigManager(settings_path).save(
+                AppSettings(
+                    subtitle_preset="smooth_large_models",
+                    speech_language="en-in",
+                    speech_model_type="large",
+                    speech_filler_words="[um], [uh]",
+                )
+            )
+
+            dialog = ConfigDialog(SystemProfile(), settings_path)
+
+            self.assertEqual(dialog.speech_fillers.text(), "[um], [uh]")
+            dialog.close()
+
     def test_manual_change_marks_subtitle_preset_custom(self):
         with TemporaryDirectory() as directory:
             dialog = self._dialog(directory)

@@ -186,6 +186,28 @@ SUBTITLE_PRESETS = {
         "speech_phrase_match_min": 1,
         "speech_lookahead": 20,
     },
+    "smooth_large_models": {
+        "label": "Smooth Highlighting for Large Models",
+        "description": "Balanced en-IN tracking tuned for smoother highlighting with large Vosk models.",
+        "subtitle_source": "script",
+        "subtitle_mode": "both",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH_ASSISTED,
+        "speech_partial_matching": True,
+        "speech_grammar_enabled": True,
+        "speech_debounce_ms": 250,
+        "speech_window_size": 15,
+        "speech_fuzzy_threshold": 5,
+        "speech_preset": "balanced",
+        "speech_language": "en-in",
+        "speech_model_type": "large",
+        "speech_filler_words": "[um], [uh]",
+        "speech_block_size": 128,
+        "speech_instant_match": True,
+        "speech_beam": 15.0,
+        "speech_max_active": 7000,
+        "speech_phrase_match_min": 1,
+        "speech_lookahead": 7,
+    },
     "stable_accuracy": {
         "label": "Stable Accuracy",
         "description": "Uses a wider search and stricter confirmation to reduce false advances.",
@@ -1074,12 +1096,14 @@ class ConfigDialog(QDialog):
         self.speech_fuzzy.setValue(self.settings.speech_fuzzy_threshold)
         self.speech_partial.setChecked(self.settings.speech_partial_matching)
         self.speech_grammar.setChecked(self.settings.speech_grammar_enabled)
-        self.speech_fillers.setText(self.settings.speech_filler_words)
         self._set_combo_by_data(self.speech_block, str(self.settings.speech_block_size))
         
         self.speech_preset.setCurrentText(self.settings.speech_preset.capitalize())
         self._set_combo_by_data(self.speech_language, self.settings.speech_language)
         self._set_combo_by_data(self.speech_model_type, self.settings.speech_model_type)
+        # Language changes provide convenient defaults, but persisted or
+        # preset-specific filler words are authoritative.
+        self.speech_fillers.setText(self.settings.speech_filler_words)
         
         self.speech_instant.setChecked(self.settings.speech_instant_match)
         self.speech_beam.setValue(self.settings.speech_beam)
