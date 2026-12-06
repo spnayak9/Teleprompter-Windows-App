@@ -95,6 +95,7 @@ class TeleprompterController(QObject):
         self.current_recording_mode = None
         self._is_recording = False
         self._preview_restart_pending = False
+        self._preview_initialized = False
         
         # Highlighter clock for deterministic progression during recording
         self.highlighter_timer = QTimer(self)
@@ -128,6 +129,7 @@ class TeleprompterController(QObject):
         self.window.background_mode_changed.connect(self._on_background_mode_changed)
         self.window.preview_resolution_changed.connect(self._on_preview_resolution_changed)
         self.window.preview_camera_changed.connect(self._on_preview_camera_changed)
+        self.window.background_color_changed.connect(self._on_background_color_changed)
         self.window.config_saved.connect(self._on_config_saved)
         # Config dialog → Controller: keep system_profile in sync after verification
         self.window.profile_updated.connect(self._on_profile_updated)
@@ -185,14 +187,29 @@ class TeleprompterController(QObject):
                 )
 
     def apply_settings(self, settings_dict: dict):
+        previous = self.settings
         self.settings = self.settings.updated(settings_dict)
+        mode = getattr(self.settings, "preview_background_mode", "color")
+        self.settings = self.settings.updated({"use_camera_background": mode == "camera"})
         self.settings_manager.save(self.settings)
         
         # Update UI components
         self.window.apply_settings(self.settings)
         
-        # Update preview if needed
-        self._update_preview_state()
+        preview_fields = (
+            "preview_background_mode",
+            "preview_resolution",
+            "preview_video_device",
+            "recording_video_device",
+            "background_color",
+        )
+        preview_changed = any(
+            getattr(previous, field) != getattr(self.settings, field)
+            for field in preview_fields
+        )
+        if not self._preview_initialized or preview_changed:
+            self._preview_initialized = True
+            self._update_preview_state()
 
     @Slot()
     def _select_recording_directory(self) -> None:
@@ -256,10 +273,13 @@ class TeleprompterController(QObject):
     def _on_preview_camera_changed(self, cam_name: str):
         self.apply_settings({"preview_video_device": cam_name})
 
+    def _on_background_color_changed(self, color: str) -> None:
+        self.apply_settings({"background_color": color})
+
     def _on_config_saved(self):
         # Reload settings after config dialog closes
-        self.settings = self.settings_manager.load()
-        self.apply_settings({})
+        loaded = self.settings_manager.load()
+        self.apply_settings(loaded.to_dict())
 
     def _on_profile_updated(self, new_profile) -> None:
         """
@@ -282,6 +302,12 @@ class TeleprompterController(QObject):
             for audio_input in self.system_profile.audio_inputs
             for _channels, _bits, rate in audio_input.formats
         }
+        probed_rates.update(
+            int(detail.get("sample_rate", 0))
+            for audio_input in self.system_profile.audio_inputs
+            for detail in audio_input.format_details
+            if int(detail.get("sample_rate", 0)) > 0
+        )
         devices = self.mic_manager.list_input_devices(probed_rates)
         selected = self.settings.highlight_microphone_index
         if selected < 0:

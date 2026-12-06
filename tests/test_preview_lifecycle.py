@@ -7,11 +7,39 @@ from unittest.mock import Mock
 
 import cv2
 
+from teleprompter_app.app import TeleprompterController
 from teleprompter_app.preview import PreviewController, release_capture_safely
 from teleprompter_app.recording.ffmpeg_process import FFmpegProcessWorker
+from teleprompter_app.utils.config import AppSettings
 
 
 class PreviewLifecycleTests(unittest.TestCase):
+    def test_audio_setting_change_does_not_restart_camera_preview(self):
+        controller = SimpleNamespace(
+            settings=AppSettings(preview_background_mode="camera"),
+            settings_manager=Mock(),
+            window=Mock(),
+            _preview_initialized=True,
+            _update_preview_state=Mock(),
+        )
+
+        TeleprompterController.apply_settings(
+            controller, {"speech_sample_rate": 44100}
+        )
+
+        controller._update_preview_state.assert_not_called()
+
+    def test_config_save_reapplies_loaded_preview_changes(self):
+        loaded = AppSettings(preview_background_mode="camera")
+        controller = SimpleNamespace(
+            settings_manager=Mock(load=Mock(return_value=loaded)),
+            apply_settings=Mock(),
+        )
+
+        TeleprompterController._on_config_saved(controller)
+
+        controller.apply_settings.assert_called_once_with(loaded.to_dict())
+
     def test_camera_release_error_does_not_escape_shutdown(self):
         capture = Mock()
         capture.release.side_effect = cv2.error("camera driver already stopped")
@@ -51,14 +79,39 @@ class PreviewLifecycleTests(unittest.TestCase):
         controller.stop(wait=False)
 
         worker.request_stop.assert_called_once_with()
-        self.assertIsNone(controller._worker)
-        self.assertIn(worker, controller._retired_workers)
+        self.assertIs(controller._worker, worker)
+        self.assertFalse(controller.is_running())
         worker.deleteLater.assert_not_called()
 
         worker.isRunning.return_value = False
         controller._on_worker_finished(worker)
-        self.assertNotIn(worker, controller._retired_workers)
+        self.assertIsNone(controller._worker)
         worker.deleteLater.assert_called_once_with()
+
+    def test_camera_switch_waits_for_previous_worker_to_finish(self):
+        controller = PreviewController()
+        worker = Mock()
+        worker.isRunning.return_value = True
+        controller._worker = worker
+        controller._worker_config = (0, 640, 360)
+
+        controller.start(1, 640, 360)
+
+        worker.request_stop.assert_called_once_with()
+        self.assertIs(controller._worker, worker)
+        self.assertEqual(controller._pending_start, (1, 640, 360))
+
+    def test_unchanged_camera_configuration_does_not_restart_worker(self):
+        controller = PreviewController()
+        worker = Mock()
+        worker.isRunning.return_value = True
+        controller._worker = worker
+        controller._worker_config = (0, 640, 360)
+
+        controller.start(0, 640, 360)
+
+        worker.request_stop.assert_not_called()
+        self.assertIsNone(controller._pending_start)
 
     def test_shutdown_joins_active_and_retired_workers(self):
         controller = PreviewController()

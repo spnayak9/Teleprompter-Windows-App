@@ -5,12 +5,15 @@ import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from unittest.mock import Mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
 
 from teleprompter_app.audio.mic_manager import MicrophoneDevice, MicrophoneManager
+from teleprompter_app.app import TeleprompterController
+from teleprompter_app.system_profile import AudioProfile, SystemProfile
 from teleprompter_app.ui.settings_panel import SettingsPanel
 from teleprompter_app.utils.config import AppSettings
 
@@ -35,6 +38,32 @@ class FakeSoundDevice:
 
 
 class MicrophoneProbeTests(unittest.TestCase):
+    def test_native_convertible_rates_are_passed_to_portaudio_probe(self):
+        manager = Mock()
+        manager.list_input_devices.return_value = []
+        controller = SimpleNamespace(
+            system_profile=SystemProfile(
+                audio_inputs=(
+                    AudioProfile(
+                        "Test microphone",
+                        "Test microphone",
+                        formats=((1, 16, 48000),),
+                        format_details=(
+                            {"sample_rate": 8000, "conversion_required": True},
+                            {"sample_rate": 48000, "conversion_required": False},
+                        ),
+                    ),
+                )
+            ),
+            mic_manager=manager,
+            settings=AppSettings(),
+            window=Mock(),
+        )
+
+        TeleprompterController._refresh_microphones(controller)
+
+        manager.list_input_devices.assert_called_once_with({8000, 48000})
+
     def test_only_successfully_probed_rates_are_returned(self):
         fake = FakeSoundDevice()
         with patch.dict(sys.modules, {"sounddevice": fake}):

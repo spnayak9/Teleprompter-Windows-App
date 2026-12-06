@@ -96,6 +96,9 @@ class PreviewController(QObject):
     def __init__(self) -> None:
         super().__init__()
         self._worker: PreviewWorker | None = None
+        self._worker_config: tuple[int, int | None, int | None] | None = None
+        self._pending_start: tuple[int, int | None, int | None] | None = None
+        self._accept_frames = False
         # A DirectShow read can remain blocked briefly after request_stop().
         # Keep ownership until QThread has actually emitted finished.
         self._retired_workers: set[PreviewWorker] = set()
@@ -106,18 +109,56 @@ class PreviewController(QObject):
         width: int | None = None,
         height: int | None = None,
     ) -> None:
-        self.stop(wait=True)
+        requested = (camera_index, width, height)
+        if self._worker is not None and self._worker.isRunning():
+            if self._worker_config == requested and self._pending_start is None:
+                self._accept_frames = True
+                return
+            self._pending_start = requested
+            self._accept_frames = False
+            self._worker.request_stop()
+            return
+
+        self._pending_start = None
+        self._start_worker(requested)
+
+    def _start_worker(
+        self, config: tuple[int, int | None, int | None]
+    ) -> None:
+        camera_index, width, height = config
 
         worker = PreviewWorker(camera_index, width, height)
-        worker.frame_ready.connect(self.frame_ready)
-        worker.fps_ready.connect(self.fps_ready)
-        worker.error.connect(self.error)
+        worker.frame_ready.connect(
+            lambda image, current=worker: self._forward_frame(current, image)
+        )
+        worker.fps_ready.connect(
+            lambda fps, current=worker: self._forward_fps(current, fps)
+        )
+        worker.error.connect(
+            lambda message, current=worker: self._forward_error(current, message)
+        )
         worker.finished.connect(lambda current=worker: self._on_worker_finished(current))
 
         self._worker = worker
+        self._worker_config = config
+        self._accept_frames = True
         worker.start()
 
+    def _forward_frame(self, worker: PreviewWorker, image: QImage) -> None:
+        if worker is self._worker and self._accept_frames and self._pending_start is None:
+            self.frame_ready.emit(image)
+
+    def _forward_fps(self, worker: PreviewWorker, fps: float) -> None:
+        if worker is self._worker and self._accept_frames and self._pending_start is None:
+            self.fps_ready.emit(fps)
+
+    def _forward_error(self, worker: PreviewWorker, message: str) -> None:
+        if worker is self._worker and self._accept_frames and self._pending_start is None:
+            self.error.emit(message)
+
     def stop(self, wait: bool = True) -> None:
+        self._pending_start = None
+        self._accept_frames = False
         worker = self._worker
         if worker is None:
             return
@@ -127,18 +168,24 @@ class PreviewController(QObject):
         if wait and worker.isRunning():
             worker.wait(3000)
 
-        self._worker = None
         if worker.isRunning():
-            self._retired_workers.add(worker)
-        else:
-            worker.deleteLater()
+            return
+        self._worker = None
+        self._worker_config = None
+        worker.deleteLater()
 
     def _on_worker_finished(self, worker: PreviewWorker) -> None:
         """Release a worker only after its native thread has fully exited."""
         if self._worker is worker:
             self._worker = None
+            self._worker_config = None
+            self._accept_frames = False
         self._retired_workers.discard(worker)
         worker.deleteLater()
+        if self._worker is None and self._pending_start is not None:
+            pending = self._pending_start
+            self._pending_start = None
+            self._start_worker(pending)
 
     def shutdown(self) -> None:
         """Stop and join every preview thread before application teardown."""
@@ -146,6 +193,9 @@ class PreviewController(QObject):
         if self._worker is not None:
             workers.add(self._worker)
         self._worker = None
+        self._worker_config = None
+        self._pending_start = None
+        self._accept_frames = False
         for worker in workers:
             worker.request_stop()
         for worker in workers:
@@ -155,7 +205,12 @@ class PreviewController(QObject):
         self._retired_workers.clear()
 
     def is_running(self) -> bool:
-        return self._worker is not None and self._worker.isRunning()
+        return (
+            self._accept_frames
+            and self._pending_start is None
+            and self._worker is not None
+            and self._worker.isRunning()
+        )
 
 
 __all__ = ["PreviewWorker", "PreviewController", "release_capture_safely"]

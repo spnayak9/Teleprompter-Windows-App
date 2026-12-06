@@ -60,6 +60,14 @@ class _FakeBindings:
                 "mode": "shared_mix",
                 "native": True,
                 "conversion_required": False,
+            }, {
+                "sample_rate": 8000,
+                "bits_per_sample": 16,
+                "channels": 1,
+                "representation": "pcm",
+                "mode": "shared",
+                "native": False,
+                "conversion_required": True,
             }],
         }]
 
@@ -136,10 +144,12 @@ class DeviceDiscoveryTests(unittest.TestCase):
             from teleprompter_app.system_profile import SystemProfile
             recording.return_value = SystemProfile()
             backend.initialize()
-            backend.refresh_devices()
+            profile = backend.refresh_devices()
         capability = backend.enumerate_cameras()[0].capabilities[0]
         self.assertEqual((capability.pixel_format, capability.width, capability.height), ("MJPEG", 1920, 1080))
         self.assertEqual((capability.frame_rate.numerator, capability.frame_rate.denominator), (30000, 1001))
+        audio_profile = profile.audio_inputs[0]
+        self.assertIn(8000, {item["sample_rate"] for item in audio_profile.format_details})
 
     def test_factory_rejects_unknown_backend(self):
         with self.assertRaisesRegex(ValueError, "Unknown device discovery backend"):

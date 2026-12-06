@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QFileDialog, QMainWindow, QDockWidget
+from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
+from PySide6.QtWidgets import QFileDialog, QMainWindow, QDockWidget, QScrollArea
 
 from teleprompter_app.audio.mic_manager import MicrophoneDevice
 from teleprompter_app.core.tokenizer import Token
@@ -32,6 +32,7 @@ class MainWindow(QMainWindow):
     background_mode_changed = Signal(str)
     preview_resolution_changed = Signal(str)
     preview_camera_changed = Signal(str)
+    background_color_changed = Signal(str)
     select_recording_dir_requested = Signal()
     config_saved = Signal()
     # Emitted when the config dialog verifies encoders so the controller
@@ -50,7 +51,7 @@ class MainWindow(QMainWindow):
         self.settings = settings
         self.system_profile = system_profile
         self.setWindowTitle("AI Teleprompter with Real-Time Speech Highlighting")
-        self.resize(1280, 820)
+        self._fit_to_available_screen()
 
         self.teleprompter = TeleprompterView(settings)
         # Wrap teleprompter in preview overlay (preview hidden by default)
@@ -59,7 +60,11 @@ class MainWindow(QMainWindow):
 
         self.settings_panel = SettingsPanel(settings)
         self.settings_dock = QDockWidget("Settings", self)
-        self.settings_dock.setWidget(self.settings_panel)
+        settings_scroll = QScrollArea(self.settings_dock)
+        settings_scroll.setWidgetResizable(True)
+        settings_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        settings_scroll.setWidget(self.settings_panel)
+        self.settings_dock.setWidget(settings_scroll)
         self.settings_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.settings_dock)
 
@@ -67,6 +72,21 @@ class MainWindow(QMainWindow):
         self.main_controls.populate_preview_cameras(system_profile.cameras)
         self._connect_signals()
         self.statusBar().showMessage("Ready")
+
+    def _fit_to_available_screen(self) -> None:
+        """Choose a useful initial size without exceeding the current display."""
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            self.resize(1280, 820)
+            return
+        available = screen.availableGeometry()
+        width = min(1280, available.width(), max(640, int(available.width() * 0.9)))
+        height = min(820, available.height(), max(480, int(available.height() * 0.9)))
+        self.resize(width, height)
+        self.move(
+            available.x() + max(0, (available.width() - width) // 2),
+            available.y() + max(0, (available.height() - height) // 2),
+        )
 
     def _build_toolbar(self) -> None:
         toolbar = self.addToolBar("Controls")
@@ -116,9 +136,11 @@ class MainWindow(QMainWindow):
         self.prev_phrase_action.triggered.connect(self.prev_phrase_requested.emit)
         self.addAction(self.prev_phrase_action)
         
-        toolbar.addSeparator()
         self.main_controls = MainToolbarControls(self)
-        toolbar.addWidget(self.main_controls)
+        self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
+        self.recording_toolbar = self.addToolBar("Recording Controls")
+        self.recording_toolbar.setMovable(False)
+        self.recording_toolbar.addWidget(self.main_controls)
 
     def _on_edit_script(self) -> None:
         # Get current text from teleprompter view
@@ -158,6 +180,7 @@ class MainWindow(QMainWindow):
         self.main_controls.background_changed.connect(self.background_mode_changed.emit)
         self.main_controls.preview_resolution_changed.connect(self.preview_resolution_changed.emit)
         self.main_controls.preview_camera_changed.connect(self.preview_camera_changed.emit)
+        self.main_controls.background_color_changed.connect(self.background_color_changed.emit)
         
         self.settings_panel.select_recording_dir_requested.connect(self.select_recording_dir_requested.emit)
 
@@ -184,6 +207,12 @@ class MainWindow(QMainWindow):
         self.settings = settings
         self.settings_panel.apply_settings(settings)
         self.teleprompter.apply_settings(settings)
+        self.main_controls.apply_preview_settings(
+            settings.preview_background_mode,
+            settings.preview_resolution,
+            settings.preview_video_device,
+            settings.background_color,
+        )
         
         # Update shortcuts
         self._apply_shortcut(self.next_word_action, settings.shortcut_next_word, [Qt.Key.Key_Right, Qt.Key.Key_Space])

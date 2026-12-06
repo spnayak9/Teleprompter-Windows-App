@@ -127,6 +127,31 @@ std::wstring formats_json(IAudioClient* client) {
                         }
                     }
                 }
+
+                // Shared-mode Windows audio can accept formats through the
+                // system audio engine even when they are not native endpoint
+                // formats. Report those as conversion candidates; the Python
+                // PortAudio probe performs the final per-device validation
+                // before a rate is offered in the UI.
+                WAVEFORMATEX* closest = nullptr;
+                const HRESULT shared_result = client->IsFormatSupported(
+                    AUDCLNT_SHAREMODE_SHARED,
+                    reinterpret_cast<WAVEFORMATEX*>(&format),
+                    &closest);
+                if (shared_result == S_OK || shared_result == S_FALSE) {
+                    const bool conversion = shared_result == S_FALSE;
+                    const auto key = std::make_tuple(
+                        rate, depth, channel_count,
+                        std::wstring(depth == 32 ? L"float" : L"pcm"),
+                        std::wstring(L"shared"));
+                    if (seen.insert(key).second) {
+                        append_format(
+                            out, first, rate, depth, channel_count,
+                            depth == 32 ? L"float" : L"pcm", L"shared",
+                            !conversion, conversion);
+                    }
+                }
+                if (closest) CoTaskMemFree(closest);
             }
         }
     }

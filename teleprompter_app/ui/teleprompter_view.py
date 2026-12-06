@@ -56,20 +56,27 @@ class TeleprompterView(QTextBrowser):
         current_index = self.current_index
         progress_index = self.progress_index
         self.settings = settings
+        # Apply camera transparency even before a script is loaded. Startup
+        # settings are applied before the starter document is populated.
+        try:
+            camera_background = bool(
+                getattr(self.settings, "use_camera_background", False)
+            )
+            if camera_background:
+                self.setStyleSheet("background: transparent; border: none;")
+                self.viewport().setStyleSheet("background: transparent;")
+                self.setAttribute(Qt.WA_TranslucentBackground, True)
+                self.viewport().setAttribute(Qt.WA_TranslucentBackground, True)
+                self.viewport().setAutoFillBackground(False)
+            else:
+                self.setStyleSheet("")
+                self.viewport().setStyleSheet("")
+                self.setAttribute(Qt.WA_TranslucentBackground, False)
+                self.viewport().setAttribute(Qt.WA_TranslucentBackground, False)
+                self.viewport().setAutoFillBackground(True)
+        except Exception:
+            pass
         if self.raw_html:
-            # If using camera as background, make the widget transparent so the
-            # preview underneath is visible. Otherwise keep a solid background.
-            try:
-                if getattr(self.settings, "use_camera_background", False):
-                    self.setStyleSheet("background: transparent; border: none;")
-                    self.viewport().setStyleSheet("background: transparent;")
-                    self.setAttribute(Qt.WA_TranslucentBackground)
-                else:
-                    self.setStyleSheet("")
-                    self.viewport().setStyleSheet("")
-                    self.setAttribute(Qt.WA_TranslucentBackground, False)
-            except Exception:
-                pass
             self.setHtml(self._build_document_html())
             self._resolve_document_positions()
             self.current_index = -1

@@ -7,9 +7,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QImage
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
-from teleprompter_app.ui_main import PreviewOverlay
+from teleprompter_app.system_profile import SystemProfile
+from teleprompter_app.ui.main_window import MainWindow
+from teleprompter_app.ui.teleprompter_view import TeleprompterView
+from teleprompter_app.ui_main import MainToolbarControls, PreviewOverlay
+from teleprompter_app.utils.config import AppSettings
 
 
 class PreviewLayoutTests(unittest.TestCase):
@@ -24,6 +29,7 @@ class PreviewLayoutTests(unittest.TestCase):
 
         overlay.enable_preview(True)
         overlay.set_frame(QImage(1920, 1080, QImage.Format.Format_RGB888))
+        overlay.show()
         self.app.processEvents()
 
         self.assertEqual(overlay.size(), original_size)
@@ -37,8 +43,79 @@ class PreviewLayoutTests(unittest.TestCase):
             overlay.preview_label.sizePolicy().verticalPolicy(),
             QSizePolicy.Policy.Ignored,
         )
+        self.assertFalse(overlay.preview_label.hasScaledContents())
+        displayed = overlay.preview_label.pixmap().size()
+        self.assertEqual(displayed.width() * 9, displayed.height() * 16)
 
         overlay.close()
+
+    def test_stale_frame_cannot_reopen_disabled_preview(self):
+        overlay = PreviewOverlay(QWidget())
+        overlay.enable_preview(False)
+
+        overlay.set_frame(QImage(640, 360, QImage.Format.Format_RGB888))
+
+        self.assertTrue(overlay.preview_label.isHidden())
+        overlay.close()
+
+    def test_color_mode_exposes_background_color_control(self):
+        controls = MainToolbarControls()
+        color_index = controls.background_selector.findData("color")
+        controls.background_selector.setCurrentIndex(color_index)
+
+        self.assertFalse(controls.background_color_button.isHidden())
+
+        camera_index = controls.background_selector.findData("camera")
+        controls.background_selector.setCurrentIndex(camera_index)
+        self.assertTrue(controls.background_color_button.isHidden())
+        controls.close()
+
+    def test_main_window_starts_within_available_screen(self):
+        window = MainWindow(AppSettings(), SystemProfile())
+        window.show()
+        self.app.processEvents()
+        available = QGuiApplication.primaryScreen().availableGeometry()
+
+        self.assertLessEqual(window.width(), available.width())
+        self.assertLessEqual(window.height(), available.height())
+        window.close()
+
+    def test_persisted_preview_controls_are_applied_at_startup(self):
+        settings = AppSettings(
+            preview_background_mode="camera",
+            preview_resolution="720p",
+            background_color="#123456",
+        )
+        window = MainWindow(settings, SystemProfile())
+
+        window.apply_settings(settings)
+
+        self.assertEqual(window.main_controls.background_selector.currentData(), "camera")
+        self.assertEqual(window.main_controls.preview_res_selector.currentData(), "720p")
+        self.assertEqual(window.main_controls._background_color, "#123456")
+        window.close()
+
+    def test_camera_transparency_is_applied_before_script_load(self):
+        view = TeleprompterView(
+            AppSettings(
+                preview_background_mode="camera",
+                use_camera_background=True,
+            )
+        )
+
+        self.assertIn("transparent", view.viewport().styleSheet())
+        self.assertFalse(view.viewport().autoFillBackground())
+        view.close()
+
+    def test_recording_controls_remain_visible_in_smaller_window(self):
+        window = MainWindow(AppSettings(), SystemProfile())
+        window.resize(1000, 700)
+        window.show()
+        self.app.processEvents()
+
+        self.assertTrue(window.recording_toolbar.isVisible())
+        self.assertTrue(window.main_controls.isVisible())
+        window.close()
 
 
 if __name__ == "__main__":

@@ -206,7 +206,6 @@ class SettingsPanel(QWidget):
         self.underline.toggled.connect(lambda _checked: self._emit_settings())
         self.scroll_speed.valueChanged.connect(lambda _value: self._emit_settings())
         self.input_mode.currentIndexChanged.connect(lambda _index: self._emit_settings())
-        self.microphone.currentIndexChanged.connect(lambda _index: self._emit_settings())
         self.speech_sample_rate.currentIndexChanged.connect(lambda _index: self._emit_settings())
         self.model_preset.currentIndexChanged.connect(self._on_model_preset_changed)
 
@@ -287,6 +286,7 @@ class SettingsPanel(QWidget):
     def _update_speech_rates_for_device(self, device: MicrophoneDevice) -> None:
         """Populate the speech-rate selector from this device's probe results."""
         rates = device.supported_sample_rates
+        was_building = self._building
         self._building = True
         self.speech_sample_rate.clear()
         for rate in rates:
@@ -303,8 +303,9 @@ class SettingsPanel(QWidget):
         else:
             self.speech_sample_rate.addItem("No verified rates", -1)
             self.speech_sample_rate.setEnabled(False)
-        self._building = False
-        self._emit_settings()
+        self._building = was_building
+        if not was_building:
+            self._emit_settings()
 
     def set_listening(self, listening: bool) -> None:
         self.start_button.setEnabled(not listening)
