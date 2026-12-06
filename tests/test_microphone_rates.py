@@ -12,7 +12,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 
 from teleprompter_app.audio.mic_manager import MicrophoneDevice, MicrophoneManager
-from teleprompter_app.app import TeleprompterController
+from teleprompter_app.app import (
+    HIGHLIGHTER_SAMPLE_RATE_CANDIDATES,
+    TeleprompterController,
+)
 from teleprompter_app.system_profile import AudioProfile, SystemProfile
 from teleprompter_app.ui.settings_panel import SettingsPanel
 from teleprompter_app.utils.config import AppSettings
@@ -38,24 +41,34 @@ class FakeSoundDevice:
 
 
 class MicrophoneProbeTests(unittest.TestCase):
-    def test_native_ui_uses_only_per_device_native_rates(self):
+    def test_native_highlighter_probes_shared_mode_rates_only_for_ui(self):
         manager = Mock()
-        manager.list_input_devices.return_value = []
-        controller = SimpleNamespace(
-            system_profile=SystemProfile(
-                audio_inputs=(
-                    AudioProfile(
-                        "Test microphone",
-                        "Test microphone",
-                        formats=((1, 16, 48000),),
-                        format_details=(
-                            {"sample_rate": 8000, "conversion_required": True},
-                            {"sample_rate": 48000, "conversion_required": False},
-                        ),
+        manager.list_input_devices.return_value = [
+            MicrophoneDevice(
+                3,
+                "Test microphone",
+                "MME",
+                1,
+                48000,
+                (8000, 48000),
+            )
+        ]
+        profile = SystemProfile(
+            audio_inputs=(
+                AudioProfile(
+                    "Test microphone",
+                    "Test microphone",
+                    formats=((1, 16, 48000),),
+                    format_details=(
+                        {"sample_rate": 8000, "conversion_required": True},
+                        {"sample_rate": 48000, "conversion_required": False},
                     ),
                 ),
-                discovery_backend="windows_native",
             ),
+            discovery_backend="windows_native",
+        )
+        controller = SimpleNamespace(
+            system_profile=profile,
             mic_manager=manager,
             settings=AppSettings(),
             window=Mock(),
@@ -63,10 +76,13 @@ class MicrophoneProbeTests(unittest.TestCase):
 
         TeleprompterController._refresh_microphones(controller)
 
-        manager.list_input_devices.assert_not_called()
+        candidates = manager.list_input_devices.call_args.args[0]
+        self.assertTrue(HIGHLIGHTER_SAMPLE_RATE_CANDIDATES.issubset(candidates))
         devices = controller.window.set_microphones.call_args.args[0]
         self.assertEqual(len(devices), 1)
-        self.assertEqual(devices[0].supported_sample_rates, (48000,))
+        self.assertEqual(devices[0].supported_sample_rates, (8000, 48000))
+        # The native profile powers recording configuration and is untouched.
+        self.assertEqual(profile.audio_inputs[0].formats, ((1, 16, 48000),))
 
     def test_only_successfully_probed_rates_are_returned(self):
         fake = FakeSoundDevice()

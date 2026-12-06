@@ -31,60 +31,78 @@ class PreviewWorker(QThread):
         self.width = width
         self.height = height
         self._running = False
+        self._stop_requested = False
 
     def run(self) -> None:
-        cap = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
+        backends = (cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY)
+        last_error = f"Could not read camera index {self.camera_index}"
+        received_frame = False
+        logger.info("Starting preview worker for camera index %s", self.camera_index)
 
-        try:
-            if not cap.isOpened():
-                self.error.emit(f"Could not open camera index {self.camera_index}")
-                return
-
-            if self.width and self.height:
-                cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
-                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
-
-            self._running = True
-            frame_count = 0
-            started_at = time.time()
-
-            logger.info("Starting preview worker for camera index %s", self.camera_index)
-
-            while self._running:
-                ok, frame = cap.read()
-                if not ok or frame is None:
-                    time.sleep(0.01)
+        for backend in dict.fromkeys(backends):
+            if self._stop_requested:
+                break
+            cap = cv2.VideoCapture(self.camera_index, backend)
+            try:
+                if not cap.isOpened():
+                    last_error = f"Could not open camera index {self.camera_index}"
                     continue
+                if self.width and self.height:
+                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
 
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                h, w, ch = rgb.shape
+                self._running = True
+                frame_count = 0
+                started_at = time.monotonic()
+                first_frame_deadline = started_at + 2.0
+                while self._running and not self._stop_requested:
+                    ok, frame = cap.read()
+                    if not ok or frame is None:
+                        if not received_frame and time.monotonic() >= first_frame_deadline:
+                            logger.warning(
+                                "Camera index %s produced no frames via backend %s; retrying",
+                                self.camera_index,
+                                backend,
+                            )
+                            break
+                        time.sleep(0.01)
+                        continue
 
-                image = QImage(
-                    rgb.data,
-                    w,
-                    h,
-                    ch * w,
-                    QImage.Format.Format_RGB888,
-                ).copy()
+                    received_frame = True
+                    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    h, w, ch = rgb.shape
+                    image = QImage(
+                        rgb.data, w, h, ch * w, QImage.Format.Format_RGB888
+                    ).copy()
+                    self.frame_ready.emit(image)
 
-                self.frame_ready.emit(image)
+                    frame_count += 1
+                    elapsed = time.monotonic() - started_at
+                    if elapsed >= 1.0:
+                        self.fps_ready.emit(frame_count / elapsed)
+                        frame_count = 0
+                        started_at = time.monotonic()
 
-                frame_count += 1
-                elapsed = time.time() - started_at
-                if elapsed >= 1.0:
-                    self.fps_ready.emit(frame_count / elapsed)
-                    frame_count = 0
-                    started_at = time.time()
+                if received_frame or self._stop_requested:
+                    break
+            except Exception as exc:
+                last_error = str(exc)
+                logger.warning(
+                    "Preview backend %s failed for camera index %s",
+                    backend,
+                    self.camera_index,
+                    exc_info=True,
+                )
+            finally:
+                self._running = False
+                release_capture_safely(cap)
 
-        except Exception as exc:
-            logger.exception("Preview worker failed")
-            self.error.emit(str(exc))
-        finally:
-            self._running = False
-            release_capture_safely(cap)
-            logger.info("Preview worker stopped and camera released")
+        if not self._stop_requested and not received_frame:
+            self.error.emit(last_error)
+        logger.info("Preview worker stopped and camera released")
 
     def request_stop(self) -> None:
+        self._stop_requested = True
         self._running = False
 
 

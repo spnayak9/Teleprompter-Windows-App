@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
@@ -19,8 +21,13 @@ from teleprompter_app.ui.teleprompter_view import TeleprompterView
 from teleprompter_app.ui_main import PreviewOverlay, MainToolbarControls
 from teleprompter_app.utils.config import AppSettings
 from teleprompter_app.system_profile import SystemProfile
+from teleprompter_app.system_probe import probe_recording_capabilities
 from teleprompter_app.ui_config import ConfigDialog
 from teleprompter_app.ui.script_editor import ScriptEditorDialog
+from teleprompter_app.utils.media_tools import resolve_media_tool
+
+
+logger = logging.getLogger(__name__)
 
 
 class MainWindow(QMainWindow):
@@ -305,6 +312,7 @@ class MainWindow(QMainWindow):
         return directory
 
     def _open_config(self) -> None:
+        self.system_profile = self._ensure_recording_capabilities(self.system_profile)
         dialog = ConfigDialog(self.system_profile, parent=self)
         dialog.saved.connect(lambda s: self.config_saved.emit())
         # When the dialog verifies encoders, propagate the updated profile to
@@ -315,6 +323,18 @@ class MainWindow(QMainWindow):
             self.profile_updated.emit(new_profile)
         dialog.profile_updated.connect(_on_profile_updated)
         dialog.exec()
+
+    @staticmethod
+    def _ensure_recording_capabilities(profile: SystemProfile) -> SystemProfile:
+        """Load encoder/muxer support without changing the discovery backend."""
+        if profile.video_encoders:
+            return profile
+        try:
+            recording = probe_recording_capabilities(resolve_media_tool("ffmpeg"))
+        except Exception:
+            logger.exception("Could not probe FFmpeg recording capabilities")
+            return profile
+        return profile.with_recording_capabilities(recording)
 
     def set_status(self, message: str) -> None:
         self.statusBar().showMessage(message)

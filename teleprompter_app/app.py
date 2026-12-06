@@ -32,6 +32,14 @@ from teleprompter_app.recording.ffmpeg_commands import bounded_preview_size
 
 logger = logging.getLogger(__name__)
 
+# PortAudio shared-mode inputs can accept resampled speech formats that the
+# native WASAPI mix-format report intentionally omits. Probe these only for
+# live highlighter input; recording continues to use native device profiles.
+HIGHLIGHTER_SAMPLE_RATE_CANDIDATES = frozenset(
+    {8000, 11025, 16000, 22050, 32000, 44100, 48000, 96000}
+)
+
+
 class RecognitionBridge(QObject):
     """Bridge between recognizer callbacks and Qt signals."""
     result_ready = Signal(RecognitionResult)
@@ -261,12 +269,16 @@ class TeleprompterController(QObject):
         self.window.preview_overlay.clear_preview_frame()
 
     def _on_background_mode_changed(self, mode: str):
-        self.settings = self.settings.updated({
-            "preview_background_mode": mode,
-            "use_camera_background": (mode == "camera"),
-        })
-        self.settings_manager.save(self.settings)
-        self._apply_background_mode(mode)
+        # Use the same settings path as every other preview change.  This is
+        # important after choosing a solid color: MainWindow.apply_settings()
+        # must rebuild the teleprompter document with a transparent body before
+        # the camera layer can be seen again.
+        self.apply_settings(
+            {
+                "preview_background_mode": mode,
+                "use_camera_background": mode == "camera",
+            }
+        )
 
     def _on_preview_resolution_changed(self, res: str):
         self.apply_settings({"preview_resolution": res})
@@ -302,31 +314,15 @@ class TeleprompterController(QObject):
 
     def _refresh_microphones(self):
         if self.system_profile.discovery_backend == "windows_native":
-            devices = []
-            for audio_input in self.system_profile.audio_inputs:
-                rates = tuple(sorted({
-                    int(rate)
-                    for _channels, _bits, rate in audio_input.formats
-                    if int(rate) > 0
-                }))
-                channels = max(
-                    (int(channels) for channels, _bits, _rate in audio_input.formats),
-                    default=1,
-                )
-                devices.append(
-                    MicrophoneDevice(
-                        index=audio_input.device_index,
-                        name=audio_input.name,
-                        host_api="Windows WASAPI",
-                        max_input_channels=channels,
-                        default_sample_rate=rates[-1] if rates else 0,
-                        supported_sample_rates=rates,
-                        device_indices=(audio_input.device_index,),
-                        rate_device_indices=tuple(
-                            (rate, audio_input.device_index) for rate in rates
-                        ),
-                    )
-                )
+            native_rates = {
+                int(rate)
+                for audio_input in self.system_profile.audio_inputs
+                for _channels, _bits, rate in audio_input.formats
+                if int(rate) > 0
+            }
+            devices = self.mic_manager.list_input_devices(
+                HIGHLIGHTER_SAMPLE_RATE_CANDIDATES | native_rates
+            )
             selected = self.settings.highlight_microphone_index
             if selected < 0:
                 selected = self.settings.microphone_index

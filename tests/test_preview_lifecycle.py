@@ -3,17 +3,53 @@
 import unittest
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import cv2
 
 from teleprompter_app.app import TeleprompterController
-from teleprompter_app.preview import PreviewController, release_capture_safely
+from teleprompter_app.preview import (
+    PreviewController,
+    PreviewWorker,
+    release_capture_safely,
+)
 from teleprompter_app.recording.ffmpeg_process import FFmpegProcessWorker
 from teleprompter_app.utils.config import AppSettings
 
 
 class PreviewLifecycleTests(unittest.TestCase):
+    def test_black_color_then_camera_reapplies_transparent_document(self):
+        controller = SimpleNamespace(
+            settings=AppSettings(
+                preview_background_mode="color",
+                background_color="#000000",
+                use_camera_background=False,
+            ),
+            settings_manager=Mock(),
+            window=Mock(),
+            _preview_initialized=True,
+            _update_preview_state=Mock(),
+        )
+        controller.apply_settings = lambda updates: TeleprompterController.apply_settings(
+            controller, updates
+        )
+
+        TeleprompterController._on_background_mode_changed(controller, "camera")
+
+        applied = controller.window.apply_settings.call_args.args[0]
+        self.assertEqual(applied.preview_background_mode, "camera")
+        self.assertTrue(applied.use_camera_background)
+        controller._update_preview_state.assert_called_once_with()
+
+    def test_stop_requested_before_camera_open_prevents_late_restart(self):
+        worker = PreviewWorker(0)
+        worker.request_stop()
+
+        with patch("teleprompter_app.preview.cv2.VideoCapture") as video_capture:
+            worker.run()
+
+        video_capture.assert_not_called()
+
     def test_audio_setting_change_does_not_restart_camera_preview(self):
         controller = SimpleNamespace(
             settings=AppSettings(preview_background_mode="camera"),

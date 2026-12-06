@@ -100,6 +100,21 @@ class SystemProfile:
     discovery_backend_label: str = "FFmpeg Legacy"
     backend_capabilities: tuple[str, ...] = field(default_factory=tuple)
 
+    def with_recording_capabilities(self, recording: "SystemProfile") -> "SystemProfile":
+        """Return this device profile with FFmpeg recording capabilities attached."""
+        return SystemProfile(
+            cameras=self.cameras,
+            audio_inputs=self.audio_inputs,
+            video_codecs=recording.video_codecs,
+            audio_codecs=recording.audio_codecs,
+            containers=recording.containers or self.containers,
+            hardware_accels=recording.hardware_accels,
+            video_encoders=recording.video_encoders,
+            discovery_backend=self.discovery_backend,
+            discovery_backend_label=self.discovery_backend_label,
+            backend_capabilities=self.backend_capabilities,
+        )
+
     # ---------------------------------------------------------------------------
     # Backward-compat properties (deprecated — use video_encoders directly)
     # ---------------------------------------------------------------------------
