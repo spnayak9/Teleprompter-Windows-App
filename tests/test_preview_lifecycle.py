@@ -107,11 +107,26 @@ class PreviewLifecycleTests(unittest.TestCase):
         worker.isRunning.return_value = True
         controller._worker = worker
         controller._worker_config = (0, 640, 360)
+        controller._accept_frames = True
 
         controller.start(0, 640, 360)
 
         worker.request_stop.assert_not_called()
         self.assertIsNone(controller._pending_start)
+
+    def test_camera_mode_restarts_worker_that_color_mode_is_stopping(self):
+        controller = PreviewController()
+        worker = Mock()
+        worker.isRunning.return_value = True
+        controller._worker = worker
+        controller._worker_config = (0, 640, 360)
+        controller._accept_frames = False
+
+        controller.start(0, 640, 360)
+
+        worker.request_stop.assert_called_once_with()
+        self.assertEqual(controller._pending_start, (0, 640, 360))
+        self.assertFalse(controller._accept_frames)
 
     def test_shutdown_joins_active_and_retired_workers(self):
         controller = PreviewController()

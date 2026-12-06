@@ -118,24 +118,23 @@ class PreviewLayoutTests(unittest.TestCase):
 
         self.assertEqual(
             [action.text() for action in actions[:4]],
-            ["Open Script", "Edit Script / Paste", "View", "Configure"],
+            ["Open Script", "Edit Script / Paste", "View Settings", "Configure"],
         )
         self.assertIsNone(window.menuWidget())
         self.assertEqual(len(window.findChildren(QToolBar)), 2)
         window.close()
 
-    def test_settings_title_refit_button_docks_floating_panel(self):
+    def test_settings_dock_has_close_without_extra_refit_button(self):
         window = MainWindow(AppSettings(), SystemProfile())
-        window.show()
-        window.settings_dock.setFloating(True)
-        self.app.processEvents()
-        self.assertTrue(window.settings_dock.isFloating())
+        features = window.settings_dock.features()
 
-        window.settings_title_bar.refit_button.click()
-        self.app.processEvents()
-
+        self.assertTrue(
+            features & window.settings_dock.DockWidgetFeature.DockWidgetClosable
+        )
+        self.assertFalse(
+            features & window.settings_dock.DockWidgetFeature.DockWidgetFloatable
+        )
         self.assertFalse(window.settings_dock.isFloating())
-        self.assertTrue(window.settings_dock.isVisible())
         window.close()
 
     def test_recording_controls_are_on_one_row(self):

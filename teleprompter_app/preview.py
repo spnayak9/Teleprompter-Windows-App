@@ -111,7 +111,11 @@ class PreviewController(QObject):
     ) -> None:
         requested = (camera_index, width, height)
         if self._worker is not None and self._worker.isRunning():
-            if self._worker_config == requested and self._pending_start is None:
+            if (
+                self._worker_config == requested
+                and self._pending_start is None
+                and self._accept_frames
+            ):
                 self._accept_frames = True
                 return
             self._pending_start = requested
