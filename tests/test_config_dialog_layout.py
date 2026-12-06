@@ -9,6 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QScrollArea
 
+from teleprompter_app.app import TeleprompterController
 from teleprompter_app.system_profile import SystemProfile, VideoEncoderProfile
 from teleprompter_app.ui.main_window import MainWindow
 from teleprompter_app.ui_config import ConfigDialog
@@ -77,6 +78,41 @@ class ConfigDialogLayoutTests(unittest.TestCase):
         self.assertEqual(merged.discovery_backend, "windows_native")
         self.assertEqual(merged.video_encoders, (encoder,))
         self.assertEqual(merged.hardware_accels, ("cuda",))
+
+    def test_controller_loads_profile_for_persisted_hardware_encoder(self):
+        native = SystemProfile(discovery_backend="windows_native")
+        encoder = VideoEncoderProfile(
+            "hevc_nvenc",
+            "NVIDIA HEVC",
+            "hardware",
+            "nvidia",
+            "hevc",
+            False,
+            True,
+        )
+        recording = SystemProfile(video_encoders=(encoder,))
+        controller = type("Controller", (), {})()
+        controller.system_profile = native
+        controller.window = type("Window", (), {})()
+
+        with (
+            patch(
+                "teleprompter_app.app.resolve_media_tool",
+                return_value="Driver/ffmpeg.exe",
+            ),
+            patch(
+                "teleprompter_app.app.probe_recording_capabilities",
+                return_value=recording,
+            ),
+        ):
+            TeleprompterController._ensure_recording_capabilities(
+                controller, "hevc_nvenc"
+            )
+
+        self.assertIsNotNone(
+            controller.system_profile.encoder_by_name("hevc_nvenc")
+        )
+        self.assertEqual(controller.window.system_profile, controller.system_profile)
 
 
 if __name__ == "__main__":

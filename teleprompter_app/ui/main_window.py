@@ -322,6 +322,10 @@ class MainWindow(QMainWindow):
             self.system_profile = new_profile
             self.profile_updated.emit(new_profile)
         dialog.profile_updated.connect(_on_profile_updated)
+        # Encoder verification happens during ConfigDialog construction,
+        # before this signal can be connected. Publish the resulting profile
+        # explicitly so recording does not retain a stale device-only profile.
+        _on_profile_updated(dialog.system_profile)
         dialog.exec()
 
     @staticmethod

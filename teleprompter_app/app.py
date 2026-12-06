@@ -29,6 +29,8 @@ from teleprompter_app.recording.subtitle_timeline import SubtitleTimeline
 from teleprompter_app.utils.config import AppSettings, ConfigManager, SubtitleTimingMode
 from teleprompter_app.recording.media_probe import write_ffprobe_json
 from teleprompter_app.recording.ffmpeg_commands import bounded_preview_size
+from teleprompter_app.system_probe import probe_recording_capabilities
+from teleprompter_app.utils.media_tools import resolve_media_tool
 
 logger = logging.getLogger(__name__)
 
@@ -310,6 +312,21 @@ class TeleprompterController(QObject):
         logger.info(
             "system_profile updated from config dialog — hw encoders: %s",
             [(e.name, e.state.value) for e in new_profile.hardware_encoders()],
+        )
+
+    def _ensure_recording_capabilities(self, required_encoder: str = "") -> None:
+        """Attach FFmpeg data when the recording encoder profile is incomplete."""
+        if self.system_profile.video_encoders and (
+            not required_encoder
+            or self.system_profile.encoder_by_name(required_encoder) is not None
+        ):
+            return
+        recording = probe_recording_capabilities(resolve_media_tool("ffmpeg"))
+        self.system_profile = self.system_profile.with_recording_capabilities(recording)
+        self.window.system_profile = self.system_profile
+        logger.info(
+            "Loaded recording capabilities on demand: encoders=%d",
+            len(self.system_profile.video_encoders),
         )
 
     def _refresh_microphones(self):
@@ -711,6 +728,12 @@ class TeleprompterController(QObject):
 
                     from teleprompter_app.system_profile import EncoderState
                     from teleprompter_app.recording.encoder_probe import verify_encoder_usable
+
+                    # Native discovery intentionally does not invoke FFmpeg.
+                    # Load recording-only capabilities here when a persisted
+                    # hardware selection reaches Start before Configure has
+                    # published its encoder profile.
+                    self._ensure_recording_capabilities(hw_enc)
 
                     enc_prof = self.system_profile.encoder_by_name(hw_enc)
                     if enc_prof is None:
