@@ -10,12 +10,11 @@ application wiring code (they are provided as reusable components).
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QSize, Signal, QSignalBlocker
-from PySide6.QtGui import QPixmap, QImage, QColor, QFont
+from PySide6.QtGui import QPixmap, QImage, QColor, QFont, QTransform
 from PySide6.QtWidgets import (
     QLabel,
     QWidget,
     QHBoxLayout,
-    QVBoxLayout,
     QPushButton,
     QComboBox,
     QGroupBox,
@@ -80,6 +79,12 @@ class PreviewOverlay(QWidget):
         self._preview_enabled = False
         self._background_color = "#000000"
         self._source_pixmap: QPixmap | None = None
+        self._camera_transform = "none"
+
+    def set_camera_transform(self, transform: str) -> None:
+        """Apply the same orientation choice used by the recorder."""
+        self._camera_transform = transform or "none"
+        self._render_source_pixmap()
 
     def enable_preview(self, enabled: bool) -> None:
         self._preview_enabled = bool(enabled)
@@ -126,7 +131,21 @@ class PreviewOverlay(QWidget):
         target = self.preview_label.size()
         if target.isEmpty():
             target = self.size()
-        fitted = self._source_pixmap.scaled(
+        transform = QTransform()
+        if self._camera_transform == "hflip":
+            transform.scale(-1, 1)
+        elif self._camera_transform == "vflip":
+            transform.scale(1, -1)
+        elif self._camera_transform == "rotate_180":
+            transform.rotate(180)
+        elif self._camera_transform == "rotate_90_cw":
+            transform.rotate(90)
+        elif self._camera_transform == "rotate_90_ccw":
+            transform.rotate(-90)
+        source = self._source_pixmap.transformed(
+            transform, Qt.TransformationMode.SmoothTransformation
+        )
+        fitted = source.scaled(
             target,
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
@@ -176,16 +195,13 @@ class MainToolbarControls(QWidget):
     preview_resolution_changed = Signal(str)
     preview_camera_changed = Signal(str)
     background_color_changed = Signal(str)
+    camera_transform_changed = Signal(str)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        layout = QVBoxLayout(self)
+        layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
-        top_row = QHBoxLayout()
-        top_row.setSpacing(6)
-        bottom_row = QHBoxLayout()
-        bottom_row.setSpacing(6)
+        layout.setSpacing(6)
         
         self.mode = QComboBox()
         self.mode.addItem("SRT only", "srt only")
@@ -216,6 +232,14 @@ class MainToolbarControls(QWidget):
         self.preview_camera_selector.addItem("None (No Preview)", "__none__")
         self.preview_camera_selector.addItem("Same as Recording", "__same_as_recording__")
 
+        self.camera_transform_selector = QComboBox()
+        self.camera_transform_selector.addItem("Normal", "none")
+        self.camera_transform_selector.addItem("Flip horizontal", "hflip")
+        self.camera_transform_selector.addItem("Flip vertical", "vflip")
+        self.camera_transform_selector.addItem("Rotate 180°", "rotate_180")
+        self.camera_transform_selector.addItem("Rotate 90° right", "rotate_90_cw")
+        self.camera_transform_selector.addItem("Rotate 90° left", "rotate_90_ccw")
+
         self.start_btn = QPushButton("Start Recording")
         self.stop_btn = QPushButton("Stop Recording")
         self.stop_btn.setEnabled(False)
@@ -224,22 +248,22 @@ class MainToolbarControls(QWidget):
         self.background_selector.setMaximumWidth(125)
         self.preview_res_selector.setMaximumWidth(80)
         self.preview_camera_selector.setMaximumWidth(220)
+        self.camera_transform_selector.setMaximumWidth(150)
 
-        top_row.addWidget(QLabel("Mode:"))
-        top_row.addWidget(self.mode)
-        top_row.addWidget(QLabel("Bg:"))
-        top_row.addWidget(self.background_selector)
-        top_row.addWidget(self.background_color_button)
-        top_row.addWidget(QLabel("Res:"))
-        top_row.addWidget(self.preview_res_selector)
-        top_row.addStretch(1)
-        bottom_row.addWidget(QLabel("Cam:"))
-        bottom_row.addWidget(self.preview_camera_selector)
-        bottom_row.addWidget(self.start_btn)
-        bottom_row.addWidget(self.stop_btn)
-        bottom_row.addStretch(1)
-        layout.addLayout(top_row)
-        layout.addLayout(bottom_row)
+        layout.addWidget(QLabel("Mode:"))
+        layout.addWidget(self.mode)
+        layout.addWidget(QLabel("Bg:"))
+        layout.addWidget(self.background_selector)
+        layout.addWidget(self.background_color_button)
+        layout.addWidget(QLabel("Res:"))
+        layout.addWidget(self.preview_res_selector)
+        layout.addWidget(QLabel("Cam:"))
+        layout.addWidget(self.preview_camera_selector)
+        layout.addWidget(QLabel("Transform:"))
+        layout.addWidget(self.camera_transform_selector)
+        layout.addWidget(self.start_btn)
+        layout.addWidget(self.stop_btn)
+        layout.addStretch(1)
         
         # Connect internal signals
         self.start_btn.clicked.connect(lambda _checked=False: self.start_recording_requested.emit())
@@ -253,6 +277,11 @@ class MainToolbarControls(QWidget):
         self.preview_res_selector.currentTextChanged.connect(self.preview_resolution_changed.emit)
         self.preview_camera_selector.currentIndexChanged.connect(
             lambda _idx: self.preview_camera_changed.emit(self.preview_camera_selector.currentData())
+        )
+        self.camera_transform_selector.currentIndexChanged.connect(
+            lambda _idx: self.camera_transform_changed.emit(
+                str(self.camera_transform_selector.currentData())
+            )
         )
         self._background_color = "#000000"
         self._update_background_color_button()
@@ -270,15 +299,21 @@ class MainToolbarControls(QWidget):
     def _update_background_color_button(self, _index: int = -1) -> None:
         self.background_color_button.setVisible(self.background_selector.currentData() == "color")
 
-    def apply_preview_settings(self, mode: str, resolution: str, camera: str, color: str) -> None:
+    def apply_preview_settings(
+        self, mode: str, resolution: str, camera: str, color: str, transform: str
+    ) -> None:
         self._background_color = color or "#000000"
-        with QSignalBlocker(self.background_selector), QSignalBlocker(self.preview_res_selector), QSignalBlocker(self.preview_camera_selector):
+        with QSignalBlocker(self.background_selector), QSignalBlocker(self.preview_res_selector), QSignalBlocker(self.preview_camera_selector), QSignalBlocker(self.camera_transform_selector):
             mode_index = self.background_selector.findData(mode)
             self.background_selector.setCurrentIndex(mode_index if mode_index >= 0 else 1)
             res_index = self.preview_res_selector.findData(resolution)
             self.preview_res_selector.setCurrentIndex(res_index if res_index >= 0 else 1)
             camera_index = self.preview_camera_selector.findData(camera)
             self.preview_camera_selector.setCurrentIndex(camera_index if camera_index >= 0 else 0)
+            transform_index = self.camera_transform_selector.findData(transform)
+            self.camera_transform_selector.setCurrentIndex(
+                transform_index if transform_index >= 0 else 0
+            )
         self.background_color_button.setStyleSheet(
             f"QPushButton {{ background: {self._background_color}; }}"
         )

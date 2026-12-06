@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
-from PySide6.QtWidgets import QFileDialog, QMainWindow, QDockWidget, QScrollArea
+from PySide6.QtWidgets import QFileDialog, QMainWindow, QDockWidget, QScrollArea, QSizePolicy
 
 from teleprompter_app.audio.mic_manager import MicrophoneDevice
 from teleprompter_app.core.tokenizer import Token
@@ -33,6 +33,7 @@ class MainWindow(QMainWindow):
     preview_resolution_changed = Signal(str)
     preview_camera_changed = Signal(str)
     background_color_changed = Signal(str)
+    camera_transform_changed = Signal(str)
     select_recording_dir_requested = Signal()
     config_saved = Signal()
     # Emitted when the config dialog verifies encoders so the controller
@@ -67,6 +68,11 @@ class MainWindow(QMainWindow):
         self.settings_dock.setWidget(settings_scroll)
         self.settings_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.settings_dock)
+
+        self.settings_action = self.settings_dock.toggleViewAction()
+        self.settings_action.setText("Settings")
+        self.settings_action.setShortcut("Ctrl+Shift+S")
+        self.menuBar().addMenu("View").addAction(self.settings_action)
 
         self._build_toolbar()
         self.main_controls.populate_preview_cameras(system_profile.cameras)
@@ -110,6 +116,7 @@ class MainWindow(QMainWindow):
         toolbar.addAction(self.edit_script_action)
         self.config_action = QAction("Configure", self)
         toolbar.addAction(self.config_action)
+        toolbar.addAction(self.settings_action)
         toolbar.addSeparator()
         toolbar.addAction(self.start_action)
         toolbar.addAction(self.stop_action)
@@ -140,7 +147,24 @@ class MainWindow(QMainWindow):
         self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
         self.recording_toolbar = self.addToolBar("Recording Controls")
         self.recording_toolbar.setMovable(False)
-        self.recording_toolbar.addWidget(self.main_controls)
+        self.recording_controls_scroll = QScrollArea(self.recording_toolbar)
+        self.recording_controls_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.recording_controls_scroll.setWidgetResizable(False)
+        self.recording_controls_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.recording_controls_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self.recording_controls_scroll.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.recording_controls_scroll.setWidget(self.main_controls)
+        scrollbar_height = self.recording_controls_scroll.horizontalScrollBar().sizeHint().height()
+        self.recording_controls_scroll.setFixedHeight(
+            self.main_controls.sizeHint().height() + scrollbar_height + 2
+        )
+        self.recording_toolbar.addWidget(self.recording_controls_scroll)
 
     def _on_edit_script(self) -> None:
         # Get current text from teleprompter view
@@ -181,6 +205,7 @@ class MainWindow(QMainWindow):
         self.main_controls.preview_resolution_changed.connect(self.preview_resolution_changed.emit)
         self.main_controls.preview_camera_changed.connect(self.preview_camera_changed.emit)
         self.main_controls.background_color_changed.connect(self.background_color_changed.emit)
+        self.main_controls.camera_transform_changed.connect(self.camera_transform_changed.emit)
         
         self.settings_panel.select_recording_dir_requested.connect(self.select_recording_dir_requested.emit)
 
@@ -212,7 +237,9 @@ class MainWindow(QMainWindow):
             settings.preview_resolution,
             settings.preview_video_device,
             settings.background_color,
+            settings.camera_transform,
         )
+        self.preview_overlay.set_camera_transform(settings.camera_transform)
         
         # Update shortcuts
         self._apply_shortcut(self.next_word_action, settings.shortcut_next_word, [Qt.Key.Key_Right, Qt.Key.Key_Space])

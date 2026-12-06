@@ -85,6 +85,7 @@ class PreviewLayoutTests(unittest.TestCase):
             preview_background_mode="camera",
             preview_resolution="720p",
             background_color="#123456",
+            camera_transform="hflip",
         )
         window = MainWindow(settings, SystemProfile())
 
@@ -93,7 +94,37 @@ class PreviewLayoutTests(unittest.TestCase):
         self.assertEqual(window.main_controls.background_selector.currentData(), "camera")
         self.assertEqual(window.main_controls.preview_res_selector.currentData(), "720p")
         self.assertEqual(window.main_controls._background_color, "#123456")
+        self.assertEqual(window.main_controls.camera_transform_selector.currentData(), "hflip")
         window.close()
+
+    def test_closed_settings_dock_can_be_restored_from_settings_action(self):
+        window = MainWindow(AppSettings(), SystemProfile())
+        window.show()
+        self.app.processEvents()
+        window.settings_dock.close()
+        self.app.processEvents()
+        self.assertFalse(window.settings_dock.isVisible())
+
+        window.settings_action.trigger()
+        self.app.processEvents()
+
+        self.assertTrue(window.settings_dock.isVisible())
+        window.close()
+
+    def test_recording_controls_are_on_one_row(self):
+        controls = MainToolbarControls()
+        controls.show()
+        self.app.processEvents()
+
+        self.assertEqual(
+            controls.preview_res_selector.geometry().center().y(),
+            controls.preview_camera_selector.geometry().center().y(),
+        )
+        self.assertEqual(
+            controls.preview_camera_selector.geometry().center().y(),
+            controls.start_btn.geometry().center().y(),
+        )
+        controls.close()
 
     def test_camera_transparency_is_applied_before_script_load(self):
         view = TeleprompterView(

@@ -138,11 +138,7 @@ class DeviceDiscoveryTests(unittest.TestCase):
         ), patch(
             "teleprompter_app.device_discovery.windows_native_backend.MicrophoneManager.list_input_devices",
             return_value=[],
-        ), patch(
-            "teleprompter_app.device_discovery.windows_native_backend.probe_recording_capabilities"
-        ) as recording:
-            from teleprompter_app.system_profile import SystemProfile
-            recording.return_value = SystemProfile()
+        ):
             backend.initialize()
             profile = backend.refresh_devices()
         capability = backend.enumerate_cameras()[0].capabilities[0]
@@ -150,6 +146,8 @@ class DeviceDiscoveryTests(unittest.TestCase):
         self.assertEqual((capability.frame_rate.numerator, capability.frame_rate.denominator), (30000, 1001))
         audio_profile = profile.audio_inputs[0]
         self.assertIn(8000, {item["sample_rate"] for item in audio_profile.format_details})
+        self.assertEqual(profile.video_codecs, ())
+        self.assertEqual(profile.containers, ("mkv", "mp4"))
 
     def test_factory_rejects_unknown_backend(self):
         with self.assertRaisesRegex(ValueError, "Unknown device discovery backend"):

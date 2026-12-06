@@ -1,10 +1,7 @@
 #include "internal.h"
 
-#include <array>
-#include <set>
 #include <sstream>
 #include <stdexcept>
-#include <tuple>
 
 #include <audioclient.h>
 #include <functiondiscoverykeys_devpkey.h>
@@ -72,88 +69,10 @@ std::wstring formats_json(IAudioClient* client) {
     std::wostringstream out;
     out << L"[";
     bool first = true;
-    std::set<std::tuple<int, int, int, std::wstring, std::wstring>> seen;
-
     WAVEFORMATEX* mix = nullptr;
     if (SUCCEEDED(client->GetMixFormat(&mix)) && mix) {
         append_format(out, first, mix->nSamplesPerSec, mix->wBitsPerSample,
                       mix->nChannels, representation(mix), L"shared_mix", true, false);
-        seen.emplace(mix->nSamplesPerSec, mix->wBitsPerSample, mix->nChannels,
-                     representation(mix), L"shared_mix");
-    }
-
-    constexpr std::array<int, 10> rates{8000, 11025, 16000, 22050, 32000, 44100,
-                                         48000, 88200, 96000, 192000};
-    constexpr std::array<int, 3> bits{16, 24, 32};
-    constexpr std::array<int, 2> channels{1, 2};
-    for (const int rate : rates) {
-        for (const int depth : bits) {
-            for (const int channel_count : channels) {
-                WAVEFORMATEXTENSIBLE format{};
-                format.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
-                format.Format.nChannels = static_cast<WORD>(channel_count);
-                format.Format.nSamplesPerSec = rate;
-                format.Format.wBitsPerSample = static_cast<WORD>(depth);
-                format.Format.nBlockAlign = static_cast<WORD>(channel_count * ((depth + 7) / 8));
-                format.Format.nAvgBytesPerSec = rate * format.Format.nBlockAlign;
-                format.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
-                format.Samples.wValidBitsPerSample = static_cast<WORD>(depth);
-                format.dwChannelMask = channel_count == 1 ? SPEAKER_FRONT_CENTER
-                                                          : SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
-                format.SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
-                if (client->IsFormatSupported(
-                        AUDCLNT_SHAREMODE_EXCLUSIVE,
-                        reinterpret_cast<WAVEFORMATEX*>(&format),
-                        nullptr) == S_OK) {
-                    const auto key = std::make_tuple(rate, depth, channel_count,
-                                                     std::wstring(L"pcm"), std::wstring(L"exclusive"));
-                    if (seen.insert(key).second) {
-                        append_format(out, first, rate, depth, channel_count,
-                                      L"pcm", L"exclusive", true, false);
-                    }
-                }
-                if (depth == 32) {
-                    format.SubFormat = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
-                    if (client->IsFormatSupported(
-                            AUDCLNT_SHAREMODE_EXCLUSIVE,
-                            reinterpret_cast<WAVEFORMATEX*>(&format),
-                            nullptr) == S_OK) {
-                        const auto key = std::make_tuple(
-                            rate, depth, channel_count,
-                            std::wstring(L"float"), std::wstring(L"exclusive"));
-                        if (seen.insert(key).second) {
-                            append_format(out, first, rate, depth, channel_count,
-                                          L"float", L"exclusive", true, false);
-                        }
-                    }
-                }
-
-                // Shared-mode Windows audio can accept formats through the
-                // system audio engine even when they are not native endpoint
-                // formats. Report those as conversion candidates; the Python
-                // PortAudio probe performs the final per-device validation
-                // before a rate is offered in the UI.
-                WAVEFORMATEX* closest = nullptr;
-                const HRESULT shared_result = client->IsFormatSupported(
-                    AUDCLNT_SHAREMODE_SHARED,
-                    reinterpret_cast<WAVEFORMATEX*>(&format),
-                    &closest);
-                if (shared_result == S_OK || shared_result == S_FALSE) {
-                    const bool conversion = shared_result == S_FALSE;
-                    const auto key = std::make_tuple(
-                        rate, depth, channel_count,
-                        std::wstring(depth == 32 ? L"float" : L"pcm"),
-                        std::wstring(L"shared"));
-                    if (seen.insert(key).second) {
-                        append_format(
-                            out, first, rate, depth, channel_count,
-                            depth == 32 ? L"float" : L"pcm", L"shared",
-                            !conversion, conversion);
-                    }
-                }
-                if (closest) CoTaskMemFree(closest);
-            }
-        }
     }
     if (mix) CoTaskMemFree(mix);
     out << L"]";

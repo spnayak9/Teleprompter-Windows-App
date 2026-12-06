@@ -38,7 +38,7 @@ class FakeSoundDevice:
 
 
 class MicrophoneProbeTests(unittest.TestCase):
-    def test_native_convertible_rates_are_passed_to_portaudio_probe(self):
+    def test_native_ui_uses_only_per_device_native_rates(self):
         manager = Mock()
         manager.list_input_devices.return_value = []
         controller = SimpleNamespace(
@@ -53,7 +53,8 @@ class MicrophoneProbeTests(unittest.TestCase):
                             {"sample_rate": 48000, "conversion_required": False},
                         ),
                     ),
-                )
+                ),
+                discovery_backend="windows_native",
             ),
             mic_manager=manager,
             settings=AppSettings(),
@@ -62,7 +63,10 @@ class MicrophoneProbeTests(unittest.TestCase):
 
         TeleprompterController._refresh_microphones(controller)
 
-        manager.list_input_devices.assert_called_once_with({8000, 48000})
+        manager.list_input_devices.assert_not_called()
+        devices = controller.window.set_microphones.call_args.args[0]
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0].supported_sample_rates, (48000,))
 
     def test_only_successfully_probed_rates_are_returned(self):
         fake = FakeSoundDevice()

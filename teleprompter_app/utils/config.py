@@ -132,6 +132,7 @@ class AppSettings:
     use_camera_background: bool = False
     preview_resolution: str = "360p"
     preview_background_mode: str = "color"   # "none" | "color" | "camera"
+    camera_transform: str = "none"  # none | hflip | vflip | rotate_180 | rotate_90_cw | rotate_90_ccw
 
     def updated(self, values: dict[str, Any]) -> "AppSettings":
         valid = {key: value for key, value in values.items() if hasattr(self, key)}

@@ -14,7 +14,7 @@ from teleprompter_app.speech.vosk_engine import VoskSpeechRecognizer
 from teleprompter_app.core.parser import ScriptParser, InputType
 from teleprompter_app.core.tokenizer import ScriptTokenizer
 from teleprompter_app.core.alignment import AlignmentEngine
-from teleprompter_app.audio.mic_manager import MicrophoneManager
+from teleprompter_app.audio.mic_manager import MicrophoneDevice, MicrophoneManager
 from teleprompter_app.preview import PreviewController
 from teleprompter_app.device_discovery.device_manager import DeviceManager
 from teleprompter_app.system_profile import CameraProfile
@@ -130,6 +130,7 @@ class TeleprompterController(QObject):
         self.window.preview_resolution_changed.connect(self._on_preview_resolution_changed)
         self.window.preview_camera_changed.connect(self._on_preview_camera_changed)
         self.window.background_color_changed.connect(self._on_background_color_changed)
+        self.window.camera_transform_changed.connect(self._on_camera_transform_changed)
         self.window.config_saved.connect(self._on_config_saved)
         # Config dialog → Controller: keep system_profile in sync after verification
         self.window.profile_updated.connect(self._on_profile_updated)
@@ -276,6 +277,9 @@ class TeleprompterController(QObject):
     def _on_background_color_changed(self, color: str) -> None:
         self.apply_settings({"background_color": color})
 
+    def _on_camera_transform_changed(self, transform: str) -> None:
+        self.apply_settings({"camera_transform": transform})
+
     def _on_config_saved(self):
         # Reload settings after config dialog closes
         loaded = self.settings_manager.load()
@@ -297,17 +301,43 @@ class TeleprompterController(QObject):
         )
 
     def _refresh_microphones(self):
+        if self.system_profile.discovery_backend == "windows_native":
+            devices = []
+            for audio_input in self.system_profile.audio_inputs:
+                rates = tuple(sorted({
+                    int(rate)
+                    for _channels, _bits, rate in audio_input.formats
+                    if int(rate) > 0
+                }))
+                channels = max(
+                    (int(channels) for channels, _bits, _rate in audio_input.formats),
+                    default=1,
+                )
+                devices.append(
+                    MicrophoneDevice(
+                        index=audio_input.device_index,
+                        name=audio_input.name,
+                        host_api="Windows WASAPI",
+                        max_input_channels=channels,
+                        default_sample_rate=rates[-1] if rates else 0,
+                        supported_sample_rates=rates,
+                        device_indices=(audio_input.device_index,),
+                        rate_device_indices=tuple(
+                            (rate, audio_input.device_index) for rate in rates
+                        ),
+                    )
+                )
+            selected = self.settings.highlight_microphone_index
+            if selected < 0:
+                selected = self.settings.microphone_index
+            self.window.set_microphones(devices, selected if selected >= 0 else None)
+            return
+
         probed_rates = {
             rate
             for audio_input in self.system_profile.audio_inputs
             for _channels, _bits, rate in audio_input.formats
         }
-        probed_rates.update(
-            int(detail.get("sample_rate", 0))
-            for audio_input in self.system_profile.audio_inputs
-            for detail in audio_input.format_details
-            if int(detail.get("sample_rate", 0)) > 0
-        )
         devices = self.mic_manager.list_input_devices(probed_rates)
         selected = self.settings.highlight_microphone_index
         if selected < 0:

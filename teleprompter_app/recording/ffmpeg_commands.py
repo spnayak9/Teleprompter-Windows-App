@@ -44,8 +44,12 @@ def build_video_encoder_args(settings: AppSettings) -> list[str]:
     codec_mode = settings.video_codec_mode
 
     # --- Stream Copy (recommended for 4K) ---
-    if enc_type == "copy" or codec_mode == "copy":
+    if (enc_type == "copy" or codec_mode == "copy") and settings.camera_transform == "none":
         return ["-c:v", "copy"]
+
+    if enc_type == "copy" or codec_mode == "copy":
+        # A transform requires decoded frames; stream copy cannot apply filters.
+        return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p"]
 
     # --- Hardware Encoding ---
     if enc_type == "hardware":
@@ -118,8 +122,11 @@ def _effective_encoder_metadata(settings: AppSettings) -> tuple[str, str, str]:
     enc_type = settings.video_encoder_type
     codec_mode = settings.video_codec_mode
 
-    if enc_type == "copy" or codec_mode == "copy":
+    if (enc_type == "copy" or codec_mode == "copy") and settings.camera_transform == "none":
         return ("copy", "copy", "")
+
+    if enc_type == "copy" or codec_mode == "copy":
+        return ("software", "libx264", "")
 
     if enc_type == "hardware":
         enc = (settings.hardware_encoder or "").strip()
@@ -178,6 +185,18 @@ def _input_format_args(settings: AppSettings) -> list[str]:
     return ["-pixel_format", fmt]
 
 
+def camera_transform_filter(settings: AppSettings) -> str:
+    """Return the FFmpeg filter matching the live-preview orientation."""
+    return {
+        "none": "",
+        "hflip": "hflip",
+        "vflip": "vflip",
+        "rotate_180": "hflip,vflip",
+        "rotate_90_cw": "transpose=clock",
+        "rotate_90_ccw": "transpose=cclock",
+    }.get(settings.camera_transform, "")
+
+
 # ---------------------------------------------------------------------------
 # Public command builders
 # ---------------------------------------------------------------------------
@@ -223,6 +242,10 @@ def build_video_command(
         "-an",
     ])
 
+    transform_filter = camera_transform_filter(settings)
+    if transform_filter:
+        cmd.extend(["-vf", transform_filter])
+
     # Encoder args (raises RuntimeError if hardware type with no encoder)
     cmd.extend(build_video_encoder_args(settings))
 
@@ -239,10 +262,16 @@ def build_video_command(
     # consumed by FFmpegProcessWorker and never written to disk.
     if preview_size is not None:
         preview_width, preview_height = preview_size
+        # Keep the pipe in camera orientation. PreviewOverlay applies the UI
+        # transform once, while the recording output uses transform_filter.
+        preview_filters = [
+            f"scale={preview_width}:{preview_height}:force_original_aspect_ratio=decrease,"
+            f"pad={preview_width}:{preview_height}:(ow-iw)/2:(oh-ih)/2"
+        ]
         cmd.extend([
             "-map", "0:v:0",
             "-an",
-            "-vf", f"scale={preview_width}:{preview_height}",
+            "-vf", ",".join(preview_filters),
             "-pix_fmt", "bgr24",
             "-f", "rawvideo",
             "pipe:1",

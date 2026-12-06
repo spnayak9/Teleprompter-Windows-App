@@ -8,9 +8,7 @@ import time
 from native.bindings import WindowsMediaBindings
 from teleprompter_app.audio.mic_manager import MicrophoneManager
 from teleprompter_app.camera_mapper import detect_opencv_cameras
-from teleprompter_app.system_probe import probe_recording_capabilities
 from teleprompter_app.system_profile import AudioProfile, CameraMode, CameraProfile, SystemProfile
-from teleprompter_app.utils.media_tools import MediaToolNotFoundError, resolve_media_tool
 
 from .base_backend import DeviceDiscoveryBackend, DeviceEventCallback
 from .capability_models import AudioCapability, BackendCapabilities, CameraCapability, FrameRate
@@ -177,14 +175,10 @@ class WindowsNativeBackend(DeviceDiscoveryBackend):
     def build_system_profile(self, refresh_kind: str | None = None) -> SystemProfile:
         started = time.perf_counter()
         self._enumerate(refresh_kind)
-        if refresh_kind and self._profile.containers:
-            recording = self._profile
-        else:
-            try:
-                recording = probe_recording_capabilities(resolve_media_tool("ffmpeg"))
-            except (MediaToolNotFoundError, OSError, RuntimeError) as exc:
-                logger.warning("FFMPEG_RECORDING_CAPABILITIES_UNAVAILABLE %s", exc)
-                recording = SystemProfile(containers=("mkv", "mp4"))
+        # Native device discovery must remain usable without FFmpeg. Preserve
+        # any recording capabilities supplied by a later recording-specific
+        # probe, but never invoke that probe from this backend.
+        recording = self._profile
 
         cameras = tuple(
             CameraProfile(
@@ -249,7 +243,7 @@ class WindowsNativeBackend(DeviceDiscoveryBackend):
             audio_inputs=audio_inputs,
             video_codecs=recording.video_codecs,
             audio_codecs=recording.audio_codecs,
-            containers=recording.containers,
+            containers=recording.containers or ("mkv", "mp4"),
             hardware_accels=recording.hardware_accels,
             video_encoders=recording.video_encoders,
             discovery_backend=self.key,
