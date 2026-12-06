@@ -6,6 +6,38 @@ from teleprompter_app.utils.media_tools import resolve_media_tool
 
 logger = logging.getLogger(__name__)
 
+
+def probe_media(path: Path) -> dict:
+    """Return ffprobe metadata for a media file without writing a sidecar."""
+    if not path.exists():
+        return {}
+    cmd = [resolve_media_tool("ffprobe"), "-v", "error", "-show_format", "-show_streams", "-print_format", "json", str(path)]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+                              creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0)
+        if proc.returncode == 0:
+            return json.loads(proc.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        logger.exception("Could not probe media file %s", path)
+    return {}
+
+
+def media_description(path: Path, metadata: dict | None = None) -> str:
+    """Build a compact user-facing description of video/audio properties."""
+    metadata = metadata or {}
+    stream = next((item for item in metadata.get("streams", []) if item.get("codec_type") in {"video", "audio"}), {})
+    kind = stream.get("codec_type", path.suffix.lstrip(".").upper())
+    codec = stream.get("codec_name", "unknown")
+    if kind == "video":
+        size = f"{stream.get('width', '?')}x{stream.get('height', '?')}"
+        rate = stream.get("r_frame_rate", "?")
+        return f"{path.name} — video {size}, {rate} fps, {codec}"
+    if kind == "audio":
+        rate = stream.get("sample_rate", "?")
+        channels = stream.get("channels", "?")
+        return f"{path.name} — audio {codec}, {rate} Hz, {channels} channel(s)"
+    return f"{path.name} — {path.suffix.lstrip('.').upper()}"
+
 def write_ffprobe_json(path: Path) -> Path | None:
     """
     Run ffprobe on a file and save its stream/format details to a .json sidecar.

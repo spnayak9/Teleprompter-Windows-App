@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from teleprompter_app.audio.mic_manager import MicrophoneDevice
 from teleprompter_app.core.parser import InputType
 from teleprompter_app.utils.config import AppSettings
+from teleprompter_app.speech.vosk_engine import detect_model_sample_rate
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -147,6 +148,9 @@ class SettingsPanel(QWidget):
         audio_form = QFormLayout(audio_group)
         self.microphone = QComboBox()
         self.speech_sample_rate = QComboBox()
+        self.model_profile = QLabel("Model profile: not loaded")
+        self.model_profile.setWordWrap(True)
+        self.model_profile.setStyleSheet("color: #555; font-size: 11px;")
         self.refresh_mics = QPushButton("Refresh")
         mic_row = QHBoxLayout()
         mic_row.addWidget(self.microphone, 1)
@@ -166,6 +170,7 @@ class SettingsPanel(QWidget):
 
         audio_form.addRow("Listening microphone", mic_row)
         audio_form.addRow("Listening sample rate", self.speech_sample_rate)
+        audio_form.addRow("ⓘ Model guidance", self.model_profile)
         audio_form.addRow("Vosk preset", self.model_preset)
         audio_form.addRow("Vosk model path", model_row)
 
@@ -210,7 +215,7 @@ class SettingsPanel(QWidget):
         self.model_preset.currentIndexChanged.connect(self._on_model_preset_changed)
 
         self.microphone.currentIndexChanged.connect(lambda _index: self._on_microphone_selection_changed())
-        self.model_path.editingFinished.connect(self._emit_settings)
+        self.model_path.editingFinished.connect(self._refresh_model_profile)
         # recording format controls moved to Configure dialog
         self.browse_model.clicked.connect(lambda _checked=False: self._browse_model())
         self.download_models.clicked.connect(lambda _checked=False: self._open_vosk_models_page())
@@ -218,6 +223,10 @@ class SettingsPanel(QWidget):
         self.start_button.clicked.connect(lambda _checked=False: self.start_requested.emit())
         self.stop_button.clicked.connect(lambda _checked=False: self.stop_requested.emit())
         self.select_recording_dir.clicked.connect(lambda _checked=False: self.select_recording_dir_requested.emit())
+        self.microphone.setToolTip("Select the microphone used for live speech highlighting.")
+        self.speech_sample_rate.setToolTip("Capture rate for the selected highlighter microphone. Prefer the model rate shown below when the device supports it.")
+        self.model_path.setToolTip("Folder containing the Vosk model. The model profile below is read from this folder.")
+        self.input_mode.setToolTip("Choose how the script is parsed. Markdown and HTML are converted to readable text while preserving structure.")
         # recording start/stop handled from Configure dialog now
 
     def apply_settings(self, settings: AppSettings) -> None:
@@ -230,6 +239,7 @@ class SettingsPanel(QWidget):
         self.underline.setChecked(settings.underline)
         self.scroll_speed.setValue(settings.scroll_speed)
         self.model_path.setText(settings.vosk_model_path)
+        self._update_model_profile(settings.vosk_model_path)
         self._select_model_preset_for_path(settings.vosk_model_path)
         self.recording_dir.setText(settings.output_dir)
         self._set_button_color(self.text_color_button, settings.text_color, "Text color")
@@ -306,6 +316,32 @@ class SettingsPanel(QWidget):
         self._building = was_building
         if not was_building:
             self._emit_settings()
+
+    def _update_model_profile(self, model_path: str) -> None:
+        path = Path(model_path).expanduser() if model_path else None
+        if path is None or not path.exists():
+            self.model_profile.setText("Model profile: path not found")
+            self.model_profile.setToolTip("Choose a valid Vosk model folder to inspect its sample rate and capabilities.")
+            return
+        try:
+            rate = detect_model_sample_rate(path)
+            size_mb = sum(item.stat().st_size for item in path.rglob("*") if item.is_file()) / (1024 * 1024)
+            grammar = (path / "graph" / "HCLr.fst").exists() and (path / "graph" / "Gr.fst").exists()
+            guidance = "lowercase/punctuation/newlines are accepted; matching is normalized by the app"
+            grammar_note = "script grammar supported" if grammar else "full-model decoding"
+            self.model_profile.setText(
+                f"Input: {rate:,} Hz PCM16 mono · {size_mb:.0f} MB · {grammar_note}. Recommended: capture at {rate:,} Hz when available; {guidance}."
+            )
+            self.model_profile.setToolTip(
+                f"Detected Vosk model rate: {rate:,} Hz. The app resamples other microphone rates automatically. "
+                f"{grammar_note.capitalize()}; punctuation and line breaks do not need to be removed from scripts."
+            )
+        except OSError as exc:
+            self.model_profile.setText(f"Model profile unavailable: {exc}")
+
+    def _refresh_model_profile(self) -> None:
+        self._update_model_profile(self.model_path.text().strip())
+        self._emit_settings()
 
     def set_listening(self, listening: bool) -> None:
         self.start_button.setEnabled(not listening)
@@ -389,6 +425,7 @@ class SettingsPanel(QWidget):
         )
         if directory:
             self.model_path.setText(directory)
+            self._update_model_profile(directory)
             self._select_model_preset_for_path(directory)
             self._emit_settings()
 
@@ -408,6 +445,7 @@ class SettingsPanel(QWidget):
         if not path:
             return
         self.model_path.setText(path)
+        self._update_model_profile(path)
         self._emit_settings()
 
     def _select_model_preset_for_path(self, model_path: str) -> None:

@@ -27,7 +27,7 @@ from teleprompter_app.recording.session_paths import create_session_paths
 from teleprompter_app.recording.script_subtitle_generator import ScriptSubtitleGenerator
 from teleprompter_app.recording.subtitle_timeline import SubtitleTimeline
 from teleprompter_app.utils.config import AppSettings, ConfigManager, SubtitleTimingMode
-from teleprompter_app.recording.media_probe import write_ffprobe_json
+from teleprompter_app.recording.media_probe import media_description, probe_media, write_ffprobe_json
 from teleprompter_app.recording.ffmpeg_commands import bounded_preview_size
 from teleprompter_app.system_probe import probe_recording_capabilities
 from teleprompter_app.utils.media_tools import resolve_media_tool
@@ -973,19 +973,24 @@ class TeleprompterController(QObject):
 
         logger.info("Recording stopped. return_code=%r", return_code)
         self._is_recording = False
+        recording_duration = (
+            time.monotonic() - self.recording_started_at
+            if self.recording_started_at is not None
+            else None
+        )
         self.recording_started_at = None
         self.recording_timer.stop()
         
+        generated_subtitle_paths = []
         if self.subtitle_generator:
             try:
                 self.highlighter_timer.stop()
                 # Use cached started_at if still available, or just save full script
-                duration = time.monotonic() - self.recording_started_at if self.recording_started_at else None
-                self.subtitle_generator.write_all(
+                generated_subtitle_paths = self.subtitle_generator.write_all(
                     self.current_recording_paths.subtitle_path,
                     timeline=self.subtitle_timeline,
                     mode=self.settings.subtitle_mode,
-                    max_duration=duration
+                    max_duration=recording_duration
                 )
             finally:
                 self.subtitle_generator = None
@@ -1000,9 +1005,10 @@ class TeleprompterController(QObject):
             for path in [self.current_recording_paths.video_path, self.current_recording_paths.audio_path]:
                 if path.exists():
                     write_ffprobe_json(path)
-                    summary += f"- {path.name} ({path.stat().st_size / 1024 / 1024:.1f} MB)\n"
-            if self.current_recording_paths.subtitle_path.exists():
-                summary += f"- {self.current_recording_paths.subtitle_path.name}\n"
+                    summary += f"- {media_description(path, probe_media(path))} ({path.stat().st_size / 1024 / 1024:.1f} MB)\n"
+            for path in generated_subtitle_paths:
+                if path.exists():
+                    summary += f"- {path.name} — subtitles (SRT, {path.stat().st_size / 1024:.1f} KB)\n"
 
         if return_code is None or return_code == 0:
             self.window.set_status("Recording saved successfully.")

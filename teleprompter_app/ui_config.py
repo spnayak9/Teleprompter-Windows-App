@@ -554,15 +554,20 @@ class ConfigDialog(QDialog):
         speech_form = QFormLayout(self.speech_group)
         
         self.speech_partial = QCheckBox("Enable Partial Matching (Real-time)")
+        self.speech_partial.setToolTip("Use partial Vosk results for earlier highlighting. Disable if partial results are noisy.")
         self.speech_grammar = QCheckBox("Grammar Constrained to Script (Faster)")
+        self.speech_grammar.setToolTip("Restrict recognition to script words when the selected Vosk model supports runtime grammar.")
         self.speech_debounce = QSpinBox()
         self.speech_debounce.setRange(50, 2000)
         self.speech_debounce.setSuffix(" ms")
+        self.speech_debounce.setToolTip("Delay before accepting a speech update. Lower values respond faster; higher values are steadier.")
         self.speech_window = QSpinBox()
         self.speech_window.setRange(2, 100)
         self.speech_window.setSuffix(" words")
+        self.speech_window.setToolTip("Number of nearby script words searched for a match.")
         self.speech_fuzzy = QSpinBox()
         self.speech_fuzzy.setRange(0, 5)
+        self.speech_fuzzy.setToolTip("Allowed word mismatch level. Higher values tolerate pronunciation differences but can cause false matches.")
         self.speech_fillers = QLineEdit()
         self.speech_block = QComboBox()
         self.speech_block.addItems(["128", "256", "512", "1024", "2048", "4096"])
@@ -580,6 +585,7 @@ class ConfigDialog(QDialog):
         self.speech_model_type = QComboBox()
         self.speech_model_type.addItem("Small (Fastest)", "small")
         self.speech_model_type.addItem("Large (Accurate)", "large")
+        self.speech_model_type.setToolTip("Large models are more accurate but require more memory and usually respond more slowly.")
         self.speech_model_type.currentIndexChanged.connect(self._on_speech_preset_changed) # Re-eval defaults
         
         self.speech_instant = QCheckBox("Instant Match (No Debounce)")
