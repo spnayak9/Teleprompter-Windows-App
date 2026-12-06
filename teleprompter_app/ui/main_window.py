@@ -64,6 +64,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = settings
         self.system_profile = system_profile
+        self._script_source_text = ""
         self.setWindowTitle("AI Teleprompter with Real-Time Speech Highlighting")
         self._fit_to_available_screen()
 
@@ -204,9 +205,7 @@ class MainWindow(QMainWindow):
         self.settings_dock.raise_()
 
     def _on_edit_script(self) -> None:
-        # Get current text from teleprompter view
-        current_text = self.teleprompter.get_full_text()
-        dialog = ScriptEditorDialog(current_text, self)
+        dialog = ScriptEditorDialog(self._script_source_text, self)
         dialog.script_updated.connect(self.script_pasted.emit)
         dialog.exec()
 
@@ -256,7 +255,11 @@ class MainWindow(QMainWindow):
         if file_path:
             self.script_file_selected.emit(file_path, self.settings_panel.current_input_mode())
 
-    def set_document(self, html: str, tokens: list[Token]) -> None:
+    def set_document(
+        self, html: str, tokens: list[Token], source_text: str | None = None
+    ) -> None:
+        if source_text is not None:
+            self._script_source_text = source_text
         self.teleprompter.set_tokenized_html(html, tokens)
 
     def highlight_word(self, index: int, confidence: float | None = None) -> None:

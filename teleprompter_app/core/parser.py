@@ -62,7 +62,10 @@ class ScriptParser:
             raise ValueError(f"Unsupported input type: {input_type}")
 
         clean_html = self.clean_html(html_text)
-        plain_text = BeautifulSoup(clean_html, "html.parser").get_text(" ", strip=True)
+        if input_type == InputType.PLAIN:
+            plain_text = text.replace("\r\n", "\n").replace("\r", "\n")
+        else:
+            plain_text = self._html_to_readable_text(clean_html)
         return ParsedDocument(source_path, input_type, clean_html, plain_text)
 
     def detect_input_type(self, path: Path) -> InputType:
@@ -122,3 +125,22 @@ class ScriptParser:
             extensions=["extra", "sane_lists", "nl2br"],
             output_format="html5",
         )
+
+    @staticmethod
+    def _html_to_readable_text(value: str) -> str:
+        """Extract editable text while retaining meaningful block boundaries."""
+        soup = BeautifulSoup(value, "html.parser")
+        for line_break in soup.find_all("br"):
+            line_break.replace_with("\n")
+        for item in soup.find_all("li"):
+            item.insert(0, "- ")
+            item.append("\n")
+        for block in soup.find_all(
+            ["p", "div", "section", "article", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
+        ):
+            block.append("\n\n")
+
+        lines = [re.sub(r"[ \t]+", " ", line).strip() for line in soup.get_text().splitlines()]
+        readable = "\n".join(lines)
+        readable = re.sub(r"\n{3,}", "\n\n", readable)
+        return readable.strip()

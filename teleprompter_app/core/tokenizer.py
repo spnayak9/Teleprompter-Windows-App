@@ -44,7 +44,7 @@ class TokenizedDocument:
 class ScriptTokenizer:
     """Wrap every word in the HTML with stable span IDs."""
 
-    skipped_parent_tags = {"script", "style", "code", "pre"}
+    skipped_parent_tags = {"script", "style", "pre"}
 
     def tokenize_html(self, html: str) -> TokenizedDocument:
         from bs4 import BeautifulSoup, NavigableString
@@ -107,6 +107,8 @@ class ScriptTokenizer:
         if parent is None:
             return False
         if parent.name in self.skipped_parent_tags:
+            return False
+        if parent.find_parent("pre") is not None:
             return False
         classes = parent.get("class", [])
         if "tp-word" in classes:

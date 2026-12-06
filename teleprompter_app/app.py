@@ -361,14 +361,23 @@ class TeleprompterController(QObject):
     def load_script(self, file_path: str, input_mode: str = ""):
         try:
             path = Path(file_path)
-            mode = InputType(input_mode) if input_mode else None
+            detected = self.parser.detect_input_type(path)
+            # Known structured extensions are authoritative. The selector is
+            # still useful for interpreting ambiguous plain-text files.
+            mode = (
+                detected
+                if detected in {InputType.MARKDOWN, InputType.HTML}
+                else (InputType(input_mode) if input_mode else detected)
+            )
             parsed = self.parser.parse_file(path, mode)
             tokenized = self.tokenizer.tokenize_html(parsed.html)
             
             self.alignment_engine.set_tokens(tokenized.tokens)
             self.current_script_text = parsed.plain_text
             self.current_script_tokens = tokenized.tokens
-            self.window.set_document(tokenized.html, tokenized.tokens)
+            self.window.set_document(
+                tokenized.html, tokenized.tokens, parsed.plain_text
+            )
             self.window.set_status(f"Loaded script: {path.name}")
         except Exception as e:
             logger.exception("Failed to load script")
@@ -381,16 +390,14 @@ class TeleprompterController(QObject):
             return
             
         logger.info("Script updated via paste/editor.")
-        # Wrap plain text in minimal HTML for the tokenizer
-        safe_text = text.replace('\n', '<br/>')
-        html_input = f"<div>{safe_text}</div>"
-        tokenized = self.tokenizer.tokenize_html(html_input)
+        parsed = self.parser.parse_text(text, InputType.PLAIN)
+        tokenized = self.tokenizer.tokenize_html(parsed.html)
         
-        self.current_script_text = tokenized.plain_text
+        self.current_script_text = parsed.plain_text
         self.current_script_tokens = tokenized.tokens
         
         # Load into UI
-        self.window.set_document(tokenized.html, tokenized.tokens)
+        self.window.set_document(tokenized.html, tokenized.tokens, text)
         
         # Load into alignment engine
         self.alignment_engine.set_tokens(tokenized.tokens)
