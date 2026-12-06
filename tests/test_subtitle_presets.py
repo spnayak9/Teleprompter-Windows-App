@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from teleprompter_app.system_profile import SystemProfile
 from teleprompter_app.ui_config import ConfigDialog
-from teleprompter_app.utils.config import AppSettings, SubtitleTimingMode
+from teleprompter_app.utils.config import AppSettings, ConfigManager, SubtitleTimingMode
 
 
 class SubtitlePresetTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class SubtitlePresetTests(unittest.TestCase):
             self.assertEqual(dialog.speech_debounce.value(), 100)
             self.assertEqual(dialog.speech_window.value(), 2)
             self.assertEqual(dialog.speech_language.currentData(), "en-in")
-            self.assertEqual(dialog.speech_rate.currentText(), "8000")
+            self.assertFalse(hasattr(dialog, "speech_rate"))
             self.assertEqual(dialog.speech_block.currentText(), "128")
             self.assertEqual(dialog.speech_beam.value(), 3.0)
             self.assertEqual(dialog.speech_max_active.value(), 300)
@@ -74,6 +74,24 @@ class SubtitlePresetTests(unittest.TestCase):
             dialog.speech_debounce.setValue(350)
 
             self.assertEqual(dialog.subtitle_preset.currentData(), "custom")
+            dialog.close()
+
+    def test_home_highlighter_rate_is_not_overridden_by_subtitle_dialog(self):
+        with TemporaryDirectory() as directory:
+            settings_path = Path(directory) / "settings.json"
+            ConfigManager(settings_path).save(AppSettings(speech_sample_rate=44100))
+            dialog = ConfigDialog(SystemProfile(), settings_path)
+            saved = []
+            dialog.saved.connect(saved.append)
+
+            self.assertFalse(hasattr(dialog, "speech_rate"))
+            dialog.subtitle_preset.setCurrentIndex(
+                dialog.subtitle_preset.findData("fast_response")
+            )
+            dialog._save()
+
+            self.assertEqual(saved[0].speech_sample_rate, 44100)
+            self.assertEqual(ConfigManager(settings_path).load().speech_sample_rate, 44100)
             dialog.close()
 
 

@@ -135,7 +135,6 @@ SUBTITLE_PRESETS = {
         "speech_language": "en-in",
         "speech_model_type": "small",
         "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
-        "speech_sample_rate": 8000,
         "speech_block_size": 128,
         "speech_instant_match": True,
         "speech_beam": 3.0,
@@ -158,7 +157,6 @@ SUBTITLE_PRESETS = {
         "speech_language": "en-us",
         "speech_model_type": "small",
         "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
-        "speech_sample_rate": 16000,
         "speech_block_size": 256,
         "speech_instant_match": True,
         "speech_beam": 8.0,
@@ -181,7 +179,6 @@ SUBTITLE_PRESETS = {
         "speech_language": "en-us",
         "speech_model_type": "small",
         "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
-        "speech_sample_rate": 16000,
         "speech_block_size": 512,
         "speech_instant_match": False,
         "speech_beam": 13.0,
@@ -204,7 +201,6 @@ SUBTITLE_PRESETS = {
         "speech_language": "en-us",
         "speech_model_type": "small",
         "speech_filler_words": "[um], [uh], the, a, and, or, of, an",
-        "speech_sample_rate": 16000,
         "speech_block_size": 1024,
         "speech_instant_match": False,
         "speech_beam": 18.0,
@@ -324,7 +320,6 @@ class ConfigDialog(QDialog):
         self.recording_camera.currentIndexChanged.connect(self._on_camera_changed)
         self.preview_background_mode.currentIndexChanged.connect(self._on_preview_background_changed)
         self.audio_device.currentIndexChanged.connect(self._on_audio_device_changed)
-        self.highlight_mic.currentIndexChanged.connect(self._on_highlight_mic_changed)
         self._on_preview_background_changed()
 
     def _on_preview_background_changed(self) -> None:
@@ -547,9 +542,6 @@ class ConfigDialog(QDialog):
         self.speech_fuzzy = QSpinBox()
         self.speech_fuzzy.setRange(0, 5)
         self.speech_fillers = QLineEdit()
-        self.speech_rate = QComboBox()
-        # Initial defaults, will be filtered by _on_highlight_mic_changed
-        self.speech_rate.addItems(["8000", "11025", "16000", "22050", "32000", "44100", "48000"])
         self.speech_block = QComboBox()
         self.speech_block.addItems(["128", "256", "512", "1024", "2048", "4096"])
         
@@ -590,7 +582,6 @@ class ConfigDialog(QDialog):
         speech_form.addRow("Language", self.speech_language)
         speech_form.addRow("Model Size", self.speech_model_type)
         speech_form.addRow("Filler Words", self.speech_fillers)
-        speech_form.addRow("Input Sample Rate", self.speech_rate)
         speech_form.addRow("Audio Chunk Size", self.speech_block)
         speech_form.addRow(self.speech_instant)
         speech_form.addRow("Search Beam (Speed/Acc)", self.speech_beam)
@@ -639,7 +630,6 @@ class ConfigDialog(QDialog):
             self.speech_preset,
             self.speech_language,
             self.speech_model_type,
-            self.speech_rate,
             self.speech_block,
         )
         for combo in tracked_combos:
@@ -681,7 +671,6 @@ class ConfigDialog(QDialog):
                 self.speech_language,
                 self.speech_model_type,
                 self.speech_fillers,
-                self.speech_rate,
                 self.speech_block,
                 self.speech_instant,
                 self.speech_beam,
@@ -703,7 +692,6 @@ class ConfigDialog(QDialog):
             self._set_combo_by_data(self.speech_language, preset["speech_language"])
             self._set_combo_by_data(self.speech_model_type, preset["speech_model_type"])
             self.speech_fillers.setText(str(preset["speech_filler_words"]))
-            self._set_combo_by_data(self.speech_rate, str(preset["speech_sample_rate"]))
             self._set_combo_by_data(self.speech_block, str(preset["speech_block_size"]))
             self.speech_instant.setChecked(bool(preset["speech_instant_match"]))
             self.speech_beam.setValue(float(preset["speech_beam"]))
@@ -795,9 +783,6 @@ class ConfigDialog(QDialog):
         if self.audio_device.count() > 0:
             self._on_audio_device_changed()
         
-        if self.highlight_mic.count() > 0:
-            self._on_highlight_mic_changed()
-
         # Hardware encoders — run lazy verification for any UNSUPPORTED entries
         unsupported = [
             e for e in self.system_profile.video_encoders
@@ -931,38 +916,6 @@ class ConfigDialog(QDialog):
 
             if self.fps.count() > 0:
                 self.fps.setCurrentIndex(0)
-
-    def _on_highlight_mic_changed(self) -> None:
-        device_index = self.highlight_mic.currentData()
-        if device_index is None:
-            return
-
-        mic = next((a for a in self.system_profile.audio_inputs if a.device_index == device_index), None)
-        if not mic or not mic.formats:
-            return
-
-        with QSignalBlocker(self.speech_rate):
-            prev_rate = self.speech_rate.currentText()
-            self.speech_rate.clear()
-            
-            # Extract rates from mic.formats (channels, bits, rate)
-            rates = sorted(list(set(f[2] for f in mic.formats)))
-            
-            # Vosk works best at 16k, but we allow user choice
-            for rate in rates:
-                self.speech_rate.addItem(str(rate))
-            
-            # Restore previous if still valid
-            idx = self.speech_rate.findText(prev_rate)
-            if idx >= 0:
-                self.speech_rate.setCurrentIndex(idx)
-            else:
-                # Default to 16000 or 11025 or 8000 for efficiency
-                for r in ["16000", "11025", "8000"]:
-                    ridx = self.speech_rate.findText(r)
-                    if ridx >= 0:
-                        self.speech_rate.setCurrentIndex(ridx)
-                        break
 
     def _on_speech_preset_changed(self) -> None:
         preset = self.speech_preset.currentText().lower()
@@ -1122,7 +1075,6 @@ class ConfigDialog(QDialog):
         self.speech_partial.setChecked(self.settings.speech_partial_matching)
         self.speech_grammar.setChecked(self.settings.speech_grammar_enabled)
         self.speech_fillers.setText(self.settings.speech_filler_words)
-        self._set_combo_by_data(self.speech_rate, str(self.settings.speech_sample_rate))
         self._set_combo_by_data(self.speech_block, str(self.settings.speech_block_size))
         
         self.speech_preset.setCurrentText(self.settings.speech_preset.capitalize())
@@ -1266,7 +1218,6 @@ class ConfigDialog(QDialog):
             "speech_partial_matching": self.speech_partial.isChecked(),
             "speech_grammar_enabled": self.speech_grammar.isChecked(),
             "speech_filler_words": self.speech_fillers.text().strip(),
-            "speech_sample_rate": int(self.speech_rate.currentText() or 16000),
             "speech_block_size": int(self.speech_block.currentText() or 1024),
             
             "speech_preset": self.speech_preset.currentText().lower(),
@@ -1287,6 +1238,6 @@ class ConfigDialog(QDialog):
         }
 
         settings = current.updated(updates)
-        ConfigManager().save(settings)
+        self.manager.save(settings)
         self.saved.emit(settings)
         self.accept()

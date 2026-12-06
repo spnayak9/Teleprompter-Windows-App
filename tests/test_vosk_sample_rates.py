@@ -8,6 +8,7 @@ from teleprompter_app.speech.vosk_engine import (
     Pcm16Resampler,
     VoskSpeechRecognizer,
     detect_model_sample_rate,
+    load_cached_model,
 )
 
 
@@ -61,6 +62,23 @@ class VoskSampleRateTests(unittest.TestCase):
 
             self.assertEqual(recognizer.model_sample_rate, 8000)
             self.assertFalse(Pcm16Resampler(8000, recognizer.model_sample_rate).is_needed)
+
+    def test_model_is_reused_between_listening_sessions(self):
+        loaded_paths = []
+
+        class FakeModel:
+            def __init__(self, path: str) -> None:
+                loaded_paths.append(path)
+
+        with TemporaryDirectory() as directory:
+            model_path = Path(directory) / "large-model"
+            model_path.mkdir()
+
+            first = load_cached_model(model_path, FakeModel)
+            second = load_cached_model(model_path, FakeModel)
+
+        self.assertIs(first, second)
+        self.assertEqual(len(loaded_paths), 1)
 
 
 if __name__ == "__main__":

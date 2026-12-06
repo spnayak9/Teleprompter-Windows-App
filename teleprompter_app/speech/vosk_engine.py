@@ -11,7 +11,7 @@ import logging
 import re
 import time
 from pathlib import Path
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 
 from teleprompter_app.audio.audio_stream import AudioStream
 from teleprompter_app.speech.recognizer import (
@@ -31,6 +31,9 @@ _SAMPLE_FREQUENCY_PATTERN = re.compile(
     r"^\s*--sample-frequency\s*=\s*(\d+)\s*$",
     re.MULTILINE,
 )
+_MODEL_CACHE_LOCK = Lock()
+_CACHED_MODEL_PATH: Path | None = None
+_CACHED_MODEL = None
 
 try:
     from vosk import SetLogLevel
@@ -59,6 +62,22 @@ def detect_model_sample_rate(
             if sample_rate > 0:
                 return sample_rate
     return fallback
+
+
+def load_cached_model(model_path: str | Path, model_class):  # noqa: ANN001, ANN201
+    """Load one Vosk model per process and reuse it for later listening sessions."""
+    global _CACHED_MODEL_PATH, _CACHED_MODEL
+
+    resolved = Path(model_path).expanduser().resolve()
+    with _MODEL_CACHE_LOCK:
+        if _CACHED_MODEL is not None and _CACHED_MODEL_PATH == resolved:
+            return _CACHED_MODEL
+        model = model_class(str(resolved))
+        # Retain only the current model so switching away from a large model
+        # does not keep multiple multi-gigabyte graphs resident in memory.
+        _CACHED_MODEL_PATH = resolved
+        _CACHED_MODEL = model
+        return model
 
 
 class Pcm16Resampler:
@@ -172,6 +191,18 @@ class VoskSpeechRecognizer(SpeechRecognizer):
             except ImportError as exc:
                 raise RuntimeError("Speech recognition requires the 'vosk' package.") from exc
 
+            if on_status:
+                on_status(self._model_status_message())
+
+            # Large models can take several seconds to initialize.  Load (or
+            # reuse) the model before opening the microphone so stale audio is
+            # never queued and replayed after initialization.
+            model = load_cached_model(model_path, Model)
+            recognizer = self._create_recognizer(KaldiRecognizer, model)
+            recognizer.SetWords(True)
+            if hasattr(recognizer, "SetPartialWords"):
+                recognizer.SetPartialWords(True)
+
             self._stream = AudioStream(
                 device_index=self.device_index,
                 sample_rate=self.capture_sample_rate,
@@ -192,15 +223,6 @@ class VoskSpeechRecognizer(SpeechRecognizer):
                     f"Microphone ready: {opened_device.name} ({opened_device.host_api}), "
                     f"{opened_device.sample_rate} Hz.{resample_note}{fallback_note}"
                 )
-
-            if on_status:
-                on_status(self._model_status_message())
-
-            model = Model(str(model_path))
-            recognizer = self._create_recognizer(KaldiRecognizer, model)
-            recognizer.SetWords(True)
-            if hasattr(recognizer, "SetPartialWords"):
-                recognizer.SetPartialWords(True)
 
             if on_status:
                 mode = "script grammar" if self._uses_runtime_grammar() else "full model"

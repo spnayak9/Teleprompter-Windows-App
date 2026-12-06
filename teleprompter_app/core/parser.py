@@ -57,13 +57,19 @@ class ScriptParser:
         elif input_type == InputType.MARKDOWN:
             html_text = self._markdown_to_html(text)
         elif input_type == InputType.HTML:
-            html_text = text
+            # HTML imports are scripts, not web pages.  Extract their readable
+            # content first so tags never appear in either the teleprompter or
+            # editor, then render that text with predictable paragraphs.
+            extracted_text = self._html_to_readable_text(self.clean_html(text))
+            html_text = self._plain_to_html(extracted_text)
         else:
             raise ValueError(f"Unsupported input type: {input_type}")
 
         clean_html = self.clean_html(html_text)
         if input_type == InputType.PLAIN:
             plain_text = text.replace("\r\n", "\n").replace("\r", "\n")
+        elif input_type == InputType.HTML:
+            plain_text = extracted_text
         else:
             plain_text = self._html_to_readable_text(clean_html)
         return ParsedDocument(source_path, input_type, clean_html, plain_text)

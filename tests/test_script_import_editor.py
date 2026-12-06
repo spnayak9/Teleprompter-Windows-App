@@ -40,6 +40,22 @@ class ScriptImportTests(unittest.TestCase):
         self.assertIn("&lt;camera&gt;", parsed.html)
         self.assertIn("&amp;", parsed.html)
 
+    def test_html_is_extracted_to_plain_paragraphs_for_view_and_editor(self):
+        source = (
+            "<html><body><h1>Heading</h1><p>First <b>paragraph</b>.</p>"
+            "<p>Second<br>line.</p></body></html>"
+        )
+
+        parsed = ScriptParser().parse_text(source, InputType.HTML)
+
+        self.assertEqual(
+            parsed.plain_text,
+            "Heading\n\nFirst paragraph.\n\nSecond\nline.",
+        )
+        self.assertNotIn("<html", parsed.html.lower())
+        self.assertNotIn("<b>", parsed.html.lower())
+        self.assertIn("<p>Heading</p>", parsed.html)
+
     def test_markdown_extension_overrides_persisted_plain_mode(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "script.md"
