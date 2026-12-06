@@ -4,7 +4,18 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
-from PySide6.QtWidgets import QFileDialog, QMainWindow, QDockWidget, QScrollArea, QSizePolicy
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QMainWindow,
+    QDockWidget,
+    QScrollArea,
+    QSizePolicy,
+    QWidget,
+    QLabel,
+    QHBoxLayout,
+    QToolButton,
+    QStyle,
+)
 
 from teleprompter_app.audio.mic_manager import MicrophoneDevice
 from teleprompter_app.core.tokenizer import Token
@@ -15,6 +26,46 @@ from teleprompter_app.utils.config import AppSettings
 from teleprompter_app.system_profile import SystemProfile
 from teleprompter_app.ui_config import ConfigDialog
 from teleprompter_app.ui.script_editor import ScriptEditorDialog
+
+
+class SettingsDockTitleBar(QWidget):
+    """Compact dock title bar with an explicit return-to-window control."""
+
+    def __init__(self, dock: QDockWidget) -> None:
+        super().__init__(dock)
+        self._dock = dock
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(6, 2, 2, 2)
+        layout.setSpacing(2)
+
+        title = QLabel(dock.windowTitle(), self)
+        layout.addWidget(title)
+        layout.addStretch(1)
+
+        self.refit_button = QToolButton(self)
+        self.refit_button.setAutoRaise(True)
+        self.refit_button.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarNormalButton)
+        )
+        self.refit_button.setToolTip("Refit Settings into the application window")
+        self.refit_button.setAccessibleName("Refit Settings")
+        self.refit_button.clicked.connect(self._refit)
+        layout.addWidget(self.refit_button)
+
+        self.close_button = QToolButton(self)
+        self.close_button.setAutoRaise(True)
+        self.close_button.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarCloseButton)
+        )
+        self.close_button.setToolTip("Close Settings")
+        self.close_button.setAccessibleName("Close Settings")
+        self.close_button.clicked.connect(dock.close)
+        layout.addWidget(self.close_button)
+
+    def _refit(self) -> None:
+        self._dock.setFloating(False)
+        self._dock.show()
+        self._dock.raise_()
 
 
 class MainWindow(QMainWindow):
@@ -68,11 +119,14 @@ class MainWindow(QMainWindow):
         self.settings_dock.setWidget(settings_scroll)
         self.settings_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.settings_dock)
+        self.settings_title_bar = SettingsDockTitleBar(self.settings_dock)
+        self.settings_dock.setTitleBarWidget(self.settings_title_bar)
 
         self.settings_action = self.settings_dock.toggleViewAction()
-        self.settings_action.setText("Settings")
+        self.settings_action.setText("View")
         self.settings_action.setShortcut("Ctrl+Shift+S")
-        self.menuBar().addMenu("View").addAction(self.settings_action)
+        self.settings_action.setToolTip("Show or hide Settings")
+        self.settings_action.triggered.connect(self._on_settings_action)
 
         self._build_toolbar()
         self.main_controls.populate_preview_cameras(system_profile.cameras)
@@ -114,9 +168,9 @@ class MainWindow(QMainWindow):
 
         toolbar.addAction(self.open_action)
         toolbar.addAction(self.edit_script_action)
+        toolbar.addAction(self.settings_action)
         self.config_action = QAction("Configure", self)
         toolbar.addAction(self.config_action)
-        toolbar.addAction(self.settings_action)
         toolbar.addSeparator()
         toolbar.addAction(self.start_action)
         toolbar.addAction(self.stop_action)
@@ -165,6 +219,14 @@ class MainWindow(QMainWindow):
             self.main_controls.sizeHint().height() + scrollbar_height + 2
         )
         self.recording_toolbar.addWidget(self.recording_controls_scroll)
+
+    def _on_settings_action(self, visible: bool) -> None:
+        """Restore a closed/floating Settings pane into the main window."""
+        if not visible:
+            return
+        self.settings_dock.setFloating(False)
+        self.settings_dock.show()
+        self.settings_dock.raise_()
 
     def _on_edit_script(self) -> None:
         # Get current text from teleprompter view

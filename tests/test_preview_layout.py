@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QImage
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
+from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget, QToolBar
 
 from teleprompter_app.system_profile import SystemProfile
 from teleprompter_app.ui.main_window import MainWindow
@@ -108,6 +108,33 @@ class PreviewLayoutTests(unittest.TestCase):
         window.settings_action.trigger()
         self.app.processEvents()
 
+        self.assertTrue(window.settings_dock.isVisible())
+        self.assertFalse(window.settings_dock.isFloating())
+        window.close()
+
+    def test_view_action_is_next_to_edit_without_a_menu_bar(self):
+        window = MainWindow(AppSettings(), SystemProfile())
+        actions = window.findChildren(QToolBar)[0].actions()
+
+        self.assertEqual(
+            [action.text() for action in actions[:4]],
+            ["Open Script", "Edit Script / Paste", "View", "Configure"],
+        )
+        self.assertIsNone(window.menuWidget())
+        self.assertEqual(len(window.findChildren(QToolBar)), 2)
+        window.close()
+
+    def test_settings_title_refit_button_docks_floating_panel(self):
+        window = MainWindow(AppSettings(), SystemProfile())
+        window.show()
+        window.settings_dock.setFloating(True)
+        self.app.processEvents()
+        self.assertTrue(window.settings_dock.isFloating())
+
+        window.settings_title_bar.refit_button.click()
+        self.app.processEvents()
+
+        self.assertFalse(window.settings_dock.isFloating())
         self.assertTrue(window.settings_dock.isVisible())
         window.close()
 
