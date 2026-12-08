@@ -64,6 +64,22 @@ python -m teleprompter_app.main
 
 The app supports `.txt`, `.md`, `.markdown`, `.html`, and `.htm` scripts. Every script is normalized to HTML, tokenized word by word, rendered in a scrollable teleprompter view, and aligned against streaming speech recognition.
 
+### WinUI 3 migration shell
+
+The first migration slice is in [`winui/`](winui/). The PySide6 application
+starts a localhost-only JSON bridge at `http://127.0.0.1:8765` while it runs:
+
+- `GET /health` reports bridge availability.
+- `GET /state` returns the active backend, devices, and preview settings.
+- `POST /command` accepts `start_listening`, `stop_listening`, `rewind`, and
+  `set_preview` commands.
+
+Open `winui/Teleprompter.WinUI/Teleprompter.WinUI.csproj` in Visual Studio
+with the Windows App SDK/WinUI workload installed and run the x64 target. The
+shell is intentionally additive; future slices can move script editing,
+preview frames, and recording controls behind the same bridge while retaining
+the PySide6 fallback.
+
 ## Lossless Recording
 
 The Recording panel writes raw microphone PCM directly to disk with no filtering, normalization, AGC, noise suppression, or sample-rate conversion in the recording path.

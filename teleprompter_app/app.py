@@ -58,6 +58,8 @@ class RecognitionBridge(QObject):
         self.error_occurred.emit(message)
 
 class TeleprompterController(QObject):
+    ipc_command_requested = Signal(str, object)
+
     def __init__(self, qt_app=None, device_manager: DeviceManager | None = None, system_profile=None):
         super().__init__()
         self.qt_app = qt_app
@@ -173,6 +175,49 @@ class TeleprompterController(QObject):
         
         # Internal state for speech debouncing
         self._last_speech_highlight_time = 0.0
+        self.ipc_command_requested.connect(self._handle_ipc_command)
+
+    def ipc_snapshot(self) -> dict:
+        """Return a JSON-safe snapshot for the native WinUI shell."""
+        return {
+            "status": "recording" if self._is_recording else "ready",
+            "backend": self.system_profile.discovery_backend,
+            "backend_label": self.system_profile.discovery_backend_label,
+            "settings": {
+                "preview_background_mode": self.settings.preview_background_mode,
+                "preview_resolution": self.settings.preview_resolution,
+                "recording_mode": self.settings.recording_mode,
+                "speech_sample_rate": self.settings.speech_sample_rate,
+                "vosk_model_path": self.settings.vosk_model_path,
+            },
+            "cameras": [
+                {"id": camera.device_id, "name": camera.name, "available": camera.available}
+                for camera in self.system_profile.cameras
+            ],
+            "microphones": [
+                {"id": microphone.device_id, "name": microphone.name, "available": microphone.available}
+                for microphone in self.system_profile.audio_inputs
+            ],
+        }
+
+    def request_ipc_command(self, name: str, args: dict) -> None:
+        """Queue a command received from WinUI on the Qt GUI thread."""
+        self.ipc_command_requested.emit(name, args)
+
+    @Slot(str, object)
+    def _handle_ipc_command(self, name: str, args: dict) -> None:
+        """Handle the small, UI-safe command surface exposed to WinUI."""
+        if name == "start_listening":
+            self.start_listening()
+        elif name == "stop_listening":
+            self.stop_listening()
+        elif name == "rewind":
+            self.rewind_script()
+        elif name == "set_preview":
+            allowed = {"preview_background_mode", "preview_resolution", "preview_video_device"}
+            self.apply_settings({key: value for key, value in args.items() if key in allowed})
+        else:
+            logger.warning("Ignoring unknown IPC command: %s", name)
 
     @Slot(str)
     def _on_device_refresh_failed(self, message: str) -> None:

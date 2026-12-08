@@ -1,0 +1,83 @@
+<Window
+    x:Class="Teleprompter.WinUI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <CommandBar DefaultLabelPosition="Right" IsOpen="True" Grid.Row="0">
+            <AppBarButton Icon="OpenFile" Label="Open script" IsEnabled="False" />
+            <AppBarButton Icon="Edit" Label="Edit script" IsEnabled="False" />
+            <AppBarSeparator />
+            <AppBarButton Icon="Play" Label="Start" Click="Start_Click" />
+            <AppBarButton Icon="Stop" Label="Stop" Click="Stop_Click" />
+            <AppBarButton Icon="Undo" Label="Rewind" Click="Rewind_Click" />
+            <CommandBar.Content>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <TextBlock Text="IPC" VerticalAlignment="Center" Opacity="0.7" />
+                    <Ellipse x:Name="ConnectionDot" Width="10" Height="10" Fill="Gray" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ConnectionText" Text="Connecting…" VerticalAlignment="Center" />
+                    <Button Content="Refresh" Click="Refresh_Click" />
+                </StackPanel>
+            </CommandBar.Content>
+        </CommandBar>
+
+        <ScrollViewer Grid.Row="1" Padding="28" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="22" MaxWidth="1100" HorizontalAlignment="Center">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="AI Teleprompter" Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock Text="WinUI 3 shell · Python services remain active during migration" Opacity="0.7" />
+                </StackPanel>
+
+                <Grid ColumnSpacing="18">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" CornerRadius="12" Padding="24" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="Teleprompter view" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <Border Height="320" CornerRadius="8" Background="#101114">
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                                    <TextBlock Text="Preview surface" Foreground="White" FontSize="28" HorizontalAlignment="Center" />
+                                    <TextBlock Text="The native view will move here incrementally." Foreground="#B8C4D6" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock x:Name="StatusText" Text="Ready" Opacity="0.8" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Spacing="18">
+                        <Border CornerRadius="12" Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Preview" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <ComboBox x:Name="BackgroundMode" Header="Background" SelectedIndex="1" SelectionChanged="Preview_Changed">
+                                    <ComboBoxItem Content="No preview" Tag="none" />
+                                    <ComboBoxItem Content="Color" Tag="color" />
+                                    <ComboBoxItem Content="Camera preview" Tag="camera" />
+                                </ComboBox>
+                                <ComboBox x:Name="Resolution" Header="Resolution" SelectedIndex="0" SelectionChanged="Preview_Changed">
+                                    <ComboBoxItem Content="360p" Tag="360p" />
+                                    <ComboBoxItem Content="720p" Tag="720p" />
+                                    <ComboBoxItem Content="1080p" Tag="1080p" />
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="12" Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Windows-native devices" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <TextBlock Text="Cameras" Opacity="0.7" />
+                                <ListView x:Name="Cameras" Height="80" />
+                                <TextBlock Text="Microphones" Opacity="0.7" />
+                                <ListView x:Name="Microphones" Height="80" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

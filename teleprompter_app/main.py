@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from teleprompter_app.ui.backend_selection_dialog import (
 )
 from teleprompter_app.utils.config import ConfigManager
 from teleprompter_app.utils.logger import configure_logging
+from teleprompter_app.bridge import TeleprompterIpcServer
 
 
 def main() -> int:
@@ -64,10 +66,22 @@ def main() -> int:
             continue
         break
     controller = TeleprompterController(qt_app, manager, profile)
+    ipc_server = None
+    try:
+        ipc_server = TeleprompterIpcServer(
+            controller.ipc_snapshot,
+            controller.request_ipc_command,
+            port=int(os.environ.get("TELEPROMPTER_IPC_PORT", "8765")),
+        )
+        ipc_server.start()
+    except (OSError, ValueError) as exc:
+        logging.getLogger(__name__).warning("WinUI IPC bridge unavailable: %s", exc)
     controller.show()
     manager.start_monitoring()
 
     code = qt_app.exec()
+    if ipc_server is not None:
+        ipc_server.close()
     controller.shutdown()
     return code
 
