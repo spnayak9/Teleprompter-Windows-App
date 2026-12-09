@@ -105,6 +105,7 @@ class TeleprompterController(QObject):
         self.current_script_tokens: list = []
         self.current_recording_paths = None
         self.current_recording_mode = None
+        self.current_recording_files: list[dict] = []
         self._highlighter_devices: list[MicrophoneDevice] = []
         self._last_recognition_status = "Ready"
         self._model_profile_cache_path = ""
@@ -208,10 +209,16 @@ class TeleprompterController(QObject):
             self._model_profile_cache_path = model_key
             self._model_profile_cache = model_profile
         model_profile = self._model_profile_cache
+        recording_files = list(self.current_recording_files)
         return {
             "status": "recording" if self._is_recording else ("listening" if self.recognizer and self.recognizer.is_running else "ready"),
             "recognition_status": self._last_recognition_status,
             "highlight_index": self.current_highlight_index,
+            "script_tokens": [
+                {"index": token.index, "text": token.text, "start": token.start_char, "end": token.end_char}
+                for token in self.current_script_tokens
+            ],
+            "recording_files": recording_files,
             "backend": self.system_profile.discovery_backend,
             "backend_label": self.system_profile.discovery_backend_label,
             "backend_capabilities": list(self.system_profile.backend_capabilities),
@@ -1127,14 +1134,22 @@ class TeleprompterController(QObject):
         self.window.statusBar().showMessage("Recording stopped.")
         self.window.preview_overlay.set_preview_paused(False)
         
+        self.current_recording_files = []
         summary = "Recording complete:\n"
         if self.current_recording_paths:
             for path in [self.current_recording_paths.video_path, self.current_recording_paths.audio_path]:
                 if path.exists():
                     write_ffprobe_json(path)
-                    summary += f"- {media_description(path, probe_media(path))} ({path.stat().st_size / 1024 / 1024:.1f} MB)\n"
+                    metadata = probe_media(path)
+                    description = media_description(path, metadata)
+                    size_mb = path.stat().st_size / 1024 / 1024
+                    self.current_recording_files.append({"name": path.name, "path": str(path), "description": description, "size": f"{size_mb:.1f} MB"})
+                    summary += f"- {description} ({size_mb:.1f} MB)\n"
             for path in generated_subtitle_paths:
                 if path.exists():
+                    size_kb = path.stat().st_size / 1024
+                    description = f"{path.name} - subtitles (SRT)"
+                    self.current_recording_files.append({"name": path.name, "path": str(path), "description": description, "size": f"{size_kb:.1f} KB"})
                     summary += f"- {path.name} — subtitles (SRT, {path.stat().st_size / 1024:.1f} KB)\n"
 
         if return_code is None or return_code == 0:

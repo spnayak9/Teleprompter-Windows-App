@@ -82,6 +82,18 @@ Existing command names are `start_listening`, `stop_listening`, `start_recording
 
 ## 11. WinUI migration phases
 
+## Current migration status (December 2026)
+
+The shell and IPC foundation are operational: WinUI launches, polls `/state`, sends commands, opens scripts, edits text with undo/redo and transformations, selects project folders, applies text/highlight settings, and displays probed device/model capabilities. The latest slices also carry Python tokenizer spans and completed recording artifacts (video, audio, and generated SRT metadata) across IPC; the WinUI preview renders the active token in a distinct style, reports output files in its status bar, and exposes real camera selection plus camera transform controls through `set_preview`.
+
+Remaining parity work is explicit rather than hidden:
+
+- Replace the text-only WinUI preview with a bounded camera frame surface and fitted transforms; Python still owns the mature preview controller.
+- Port recording configuration tabs, subtitle presets, encoder validation/fallback, and all seven recording modes.
+- Implement backend selection (Windows Native versus FFmpeg), Vosk preset/download UI, and model-load progress/error reporting.
+- Add WinUI integration tests for every command/state transition and hardware-free preview/recording simulations.
+- Complete packaging of the Python runtime, native DLL, FFmpeg tools, and optional models into a tested MSIX/MSI.
+
 ### Phase A: service contract and shell
 
 Keep Python headless, add typed C# IPC models, health polling, reconnect handling, command correlation, and a shell status banner. Do not duplicate backend logic in C#.

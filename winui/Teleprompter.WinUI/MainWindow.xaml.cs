@@ -5,6 +5,7 @@ using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
@@ -40,11 +41,18 @@ public sealed partial class MainWindow : Window
             RecordButton.Content = status == "recording" ? "Stop recording" : "Record";
             _loadingState = true;
             Populate(Cameras, state["cameras"]?.AsArray());
+            PopulateCameraCombo(PreviewCamera, state["cameras"]?.AsArray());
             PopulateCombo(MicrophoneSelector, state["microphones"]?.AsArray());
-            ScriptPreview.Text = state["script_text"]?.ToString() ?? "";
+            RenderScript(state["script_text"]?.ToString() ?? "", state["script_tokens"]?.AsArray(), state["highlight_index"]?.GetValue<int>() ?? -1);
+            var outputs = state["recording_files"]?.AsArray();
+            RecordingFiles.Text = outputs is null || outputs.Count == 0
+                ? "No recording outputs"
+                : string.Join(" | ", outputs.Select(item => $"{item?["name"]} ({item?["size"]})"));
             var settings = state["settings"] as JsonObject;
             BackgroundMode.SelectedIndex = settings?["preview_background_mode"]?.ToString() == "camera" ? 1 : 0;
             SelectByTag(Resolution, settings?["preview_resolution"]?.ToString());
+            SelectByTag(PreviewCamera, settings?["preview_video_device"]?.ToString());
+            SelectByTag(Transform, settings?["camera_transform"]?.ToString());
             SelectByTag(SampleRate, settings?["speech_sample_rate"]?.ToString());
             SelectByTag(InputMode, settings?["input_mode"]?.ToString());
             ProjectDirectory.Text = settings?["output_dir"]?.ToString() ?? "Choose a project folder";
@@ -85,6 +93,37 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void RenderScript(string text, JsonArray? tokens, int highlightIndex)
+    {
+        ScriptPreview.Inlines.Clear();
+        if (tokens is null || tokens.Count == 0)
+        {
+            ScriptPreview.Text = text;
+            return;
+        }
+
+        var cursor = 0;
+        foreach (var item in tokens)
+        {
+            var obj = item as JsonObject;
+            var tokenText = obj?["text"]?.ToString() ?? "";
+            if (tokenText.Length == 0) continue;
+            var position = text.IndexOf(tokenText, cursor, StringComparison.OrdinalIgnoreCase);
+            if (position < cursor) continue;
+            if (position > cursor) ScriptPreview.Inlines.Add(new Run { Text = text[cursor..position] });
+            var index = obj?["index"]?.GetValue<int>() ?? -1;
+            var run = new Run { Text = text[position..(position + tokenText.Length)] };
+            if (index == highlightIndex)
+            {
+                run.Foreground = new SolidColorBrush(Colors.Gold);
+                run.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
+            }
+            ScriptPreview.Inlines.Add(run);
+            cursor = position + tokenText.Length;
+        }
+        if (cursor < text.Length) ScriptPreview.Inlines.Add(new Run { Text = text[cursor..] });
+    }
+
     private static void PopulateCombo(ComboBox target, JsonArray? items)
     {
         target.Items.Clear();
@@ -94,6 +133,19 @@ public sealed partial class MainWindow : Window
             var obj = item as JsonObject;
             var comboItem = new ComboBoxItem { Content = obj?["name"]?.ToString() ?? "Unnamed device", Tag = obj?["id"]?.ToString() };
             target.Items.Add(comboItem);
+        }
+        if (target.Items.Count > 0) target.SelectedIndex = 0;
+    }
+
+    private static void PopulateCameraCombo(ComboBox target, JsonArray? items)
+    {
+        var selected = target.SelectedValue?.ToString();
+        target.Items.Clear();
+        if (items is null) return;
+        foreach (var item in items)
+        {
+            var obj = item as JsonObject;
+            target.Items.Add(new ComboBoxItem { Content = obj?["name"]?.ToString() ?? "Unnamed camera", Tag = obj?["id"]?.ToString() });
         }
         if (target.Items.Count > 0) target.SelectedIndex = 0;
     }
@@ -174,6 +226,18 @@ public sealed partial class MainWindow : Window
     {
         if (_loadingState || BackgroundMode.SelectedItem is not ComboBoxItem mode || Resolution.SelectedItem is not ComboBoxItem resolution) return;
         await SendAsync("set_preview", new JsonObject { ["preview_background_mode"] = mode.Tag?.ToString(), ["preview_resolution"] = resolution.Tag?.ToString() });
+    }
+
+    private async void PreviewCamera_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingState && PreviewCamera.SelectedItem is ComboBoxItem item)
+            await SendAsync("set_preview", new JsonObject { ["preview_video_device"] = item.Tag?.ToString() ?? "" });
+    }
+
+    private async void Transform_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingState && Transform.SelectedItem is ComboBoxItem item)
+            await SendAsync("set_preview", new JsonObject { ["camera_transform"] = item.Tag?.ToString() ?? "none" });
     }
 
     private async void Microphone_Changed(object sender, SelectionChangedEventArgs e)
