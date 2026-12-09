@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Teleprompter.WinUI")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c7b15ba716be0392a3206269f19878cc0c4f754b")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c8fc7c0a62442fb8b1e5f09ad4add9b248b13cdc")]
 [assembly: System.Reflection.AssemblyProductAttribute("Teleprompter.WinUI")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Teleprompter.WinUI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

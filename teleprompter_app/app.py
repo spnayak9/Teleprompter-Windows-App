@@ -4,7 +4,7 @@ import logging
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Slot, Signal
+from PySide6.QtCore import QObject, QTimer, Slot, Signal, QBuffer, QIODevice
 from PySide6.QtWidgets import QMessageBox
 
 from teleprompter_app.utils.config import ConfigManager, AppSettings
@@ -106,6 +106,7 @@ class TeleprompterController(QObject):
         self.current_recording_paths = None
         self.current_recording_mode = None
         self.current_recording_files: list[dict] = []
+        self._latest_preview_jpeg: bytes | None = None
         self._highlighter_devices: list[MicrophoneDevice] = []
         self._last_recognition_status = "Ready"
         self._model_profile_cache_path = ""
@@ -154,6 +155,7 @@ class TeleprompterController(QObject):
         
         # Preview -> UI
         self.preview_controller.frame_ready.connect(self.window.preview_overlay.set_frame)
+        self.preview_controller.frame_ready.connect(self._cache_preview_frame)
         self.preview_controller.fps_ready.connect(self.window.preview_overlay.set_fps)
         self.preview_controller.error.connect(self._on_preview_error)
         
@@ -163,6 +165,7 @@ class TeleprompterController(QObject):
         self.recording_session.error.connect(self._on_recording_error)
         self.recording_session.performance_warning.connect(self._on_performance_warning)
         self.recording_session.preview_frame_ready.connect(self.window.preview_overlay.set_frame)
+        self.recording_session.preview_frame_ready.connect(self._cache_preview_frame)
         
         # Recognition -> Controller/UI
         self.recognition_bridge.result_ready.connect(self._on_recognition_result)
@@ -255,6 +258,21 @@ class TeleprompterController(QObject):
                 for microphone in self._highlighter_devices
             ],
         }
+
+    @Slot(object)
+    def _cache_preview_frame(self, image) -> None:
+        """Keep one compressed frame available to the WinUI viewfinder."""
+        try:
+            buffer = QBuffer()
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            image.save(buffer, "JPG", 78)
+            self._latest_preview_jpeg = bytes(buffer.data())
+            buffer.close()
+        except Exception:
+            logger.debug("Could not cache preview frame for WinUI", exc_info=True)
+
+    def ipc_preview_jpeg(self) -> bytes | None:
+        return self._latest_preview_jpeg
 
     def request_ipc_command(self, name: str, args: dict) -> None:
         """Queue a command received from WinUI on the Qt GUI thread."""

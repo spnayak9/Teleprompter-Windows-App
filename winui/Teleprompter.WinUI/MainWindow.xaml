@@ -97,6 +97,7 @@
                 <Border Grid.Row="1" Background="#05070E" BorderBrush="#303A5A" BorderThickness="1" CornerRadius="12" Padding="10">
                     <Grid>
                         <Border Background="#12182A" CornerRadius="8" />
+                        <Image x:Name="PreviewImage" Stretch="Uniform" Opacity="0.72" Visibility="Collapsed" />
                         <ScrollViewer Padding="28" VerticalScrollBarVisibility="Auto">
                             <TextBlock x:Name="ScriptPreview" Text="Loading script…" FontSize="42"
                                        Foreground="#FFFFFF" TextWrapping="Wrap" LineHeight="58"

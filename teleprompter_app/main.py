@@ -87,6 +87,7 @@ def main() -> int:
         ipc_server = TeleprompterIpcServer(
             controller.ipc_snapshot,
             controller.request_ipc_command,
+            controller.ipc_preview_jpeg,
             port=int(os.environ.get("TELEPROMPTER_IPC_PORT", "8765")),
         )
         ipc_server.start()

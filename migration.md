@@ -84,7 +84,7 @@ Existing command names are `start_listening`, `stop_listening`, `start_recording
 
 ## Current migration status (December 2026)
 
-The shell and IPC foundation are operational: WinUI launches, polls `/state`, sends commands, opens scripts, edits text with undo/redo and transformations, selects project folders, applies text/highlight settings, and displays probed device/model capabilities. The latest slices also carry Python tokenizer spans and completed recording artifacts (video, audio, and generated SRT metadata) across IPC; the WinUI preview renders the active token in a distinct style, reports output files in its status bar, and exposes real camera selection plus camera transform controls through `set_preview`.
+The shell and IPC foundation are operational: WinUI launches, polls `/state`, sends commands, opens scripts, edits text with undo/redo and transformations, selects project folders, applies text/highlight settings, and displays probed device/model capabilities. The latest slices also carry Python tokenizer spans and completed recording artifacts (video, audio, and generated SRT metadata) across IPC; the WinUI preview renders the active token in a distinct style, reports output files in its status bar, exposes real camera selection plus camera transform controls through `set_preview`, and receives Python preview frames through `/preview.jpg`.
 
 Remaining parity work is explicit rather than hidden:
 

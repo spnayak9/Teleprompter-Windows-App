@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
@@ -50,6 +51,9 @@ public sealed partial class MainWindow : Window
                 : string.Join(" | ", outputs.Select(item => $"{item?["name"]} ({item?["size"]})"));
             var settings = state["settings"] as JsonObject;
             BackgroundMode.SelectedIndex = settings?["preview_background_mode"]?.ToString() == "camera" ? 1 : 0;
+            var cameraPreview = settings?["preview_background_mode"]?.ToString() == "camera";
+            PreviewImage.Visibility = cameraPreview ? Visibility.Visible : Visibility.Collapsed;
+            if (cameraPreview) PreviewImage.Source = new BitmapImage(new Uri($"http://127.0.0.1:8765/preview.jpg?t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"));
             SelectByTag(Resolution, settings?["preview_resolution"]?.ToString());
             SelectByTag(PreviewCamera, settings?["preview_video_device"]?.ToString());
             SelectByTag(Transform, settings?["camera_transform"]?.ToString());

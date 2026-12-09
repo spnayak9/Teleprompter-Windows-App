@@ -40,6 +40,18 @@ class _Handler(BaseHTTPRequestHandler):
             self._write(HTTPStatus.OK, {"ok": True, "service": "ai-teleprompter", "protocol": 1})
         elif self.path == "/state":
             self._write(HTTPStatus.OK, self.bridge.snapshot())
+        elif self.path.startswith("/preview.jpg"):
+            image = self.bridge.preview_jpeg()
+            if not image:
+                self.send_response(HTTPStatus.NO_CONTENT)
+                self.end_headers()
+                return
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Content-Length", str(len(image)))
+            self.end_headers()
+            self.wfile.write(image)
         else:
             self._write(HTTPStatus.NOT_FOUND, {"error": "unknown endpoint"})
 
@@ -71,11 +83,13 @@ class TeleprompterIpcServer:
         self,
         snapshot: Callable[[], dict[str, Any]],
         command: Callable[[str, dict[str, Any]], None],
+        preview_jpeg: Callable[[], bytes | None] | None = None,
         host: str = "127.0.0.1",
         port: int = 8765,
     ) -> None:
         self._snapshot = snapshot
         self._command = command
+        self._preview_jpeg = preview_jpeg or (lambda: None)
         self._httpd = ThreadingHTTPServer((host, port), _Handler)
         self._httpd.bridge = self  # type: ignore[attr-defined]
         self._thread: Thread | None = None
@@ -89,6 +103,9 @@ class TeleprompterIpcServer:
 
     def dispatch(self, name: str, args: dict[str, Any]) -> None:
         self._command(name, args)
+
+    def preview_jpeg(self) -> bytes | None:
+        return self._preview_jpeg()
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
