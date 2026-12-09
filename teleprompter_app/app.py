@@ -212,6 +212,10 @@ class TeleprompterController(QObject):
             self.start_listening()
         elif name == "stop_listening":
             self.stop_listening()
+        elif name == "start_recording":
+            self.start_recording()
+        elif name == "stop_recording":
+            self.stop_recording()
         elif name == "rewind":
             self.rewind_script()
         elif name == "set_preview":

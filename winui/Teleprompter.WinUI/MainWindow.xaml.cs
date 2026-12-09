@@ -77,6 +77,7 @@ public sealed partial class MainWindow : Window
 
     private async void Start_Click(object sender, RoutedEventArgs e) => await SendAsync("start_listening");
     private async void Stop_Click(object sender, RoutedEventArgs e) => await SendAsync("stop_listening");
+    private async void Record_Click(object sender, RoutedEventArgs e) => await SendAsync("start_recording");
     private async void Rewind_Click(object sender, RoutedEventArgs e) => await SendAsync("rewind");
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 

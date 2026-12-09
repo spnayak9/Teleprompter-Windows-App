@@ -28,9 +28,9 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                     <TextBlock Text="Python services" Foreground="#9DA8C5" VerticalAlignment="Center" />
-                    <Ellipse x:ConnectionId='13' x:Name="ConnectionDot" Width="9" Height="9" Fill="#7B849A" VerticalAlignment="Center" />
-                    <TextBlock x:ConnectionId='14' x:Name="ConnectionText" Text="Connecting…" Foreground="#DCE3F7" VerticalAlignment="Center" />
-                    <Button x:ConnectionId='15' Content="Refresh"                       Background="#27314F" BorderBrush="#46547B" />
+                    <Ellipse x:ConnectionId='14' x:Name="ConnectionDot" Width="9" Height="9" Fill="#7B849A" VerticalAlignment="Center" />
+                    <TextBlock x:ConnectionId='15' x:Name="ConnectionText" Text="Connecting…" Foreground="#DCE3F7" VerticalAlignment="Center" />
+                    <Button x:ConnectionId='16' Content="Refresh"                       Background="#27314F" BorderBrush="#46547B" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -74,7 +74,7 @@
             <Grid Grid.Column="1" Padding="22,18" RowSpacing="14">
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="42" /></Grid.RowDefinitions>
                 <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Content="View settings" Background="#6845B5" />
                     <Button x:ConnectionId='7' Grid.Column="1" Content="Open script"                          Background="#202942" />
                     <Button x:ConnectionId='8' Grid.Column="2" Content="Edit script"                          Background="#202942" />
@@ -85,8 +85,9 @@
                     <ComboBox x:ConnectionId='10' Grid.Column="5" x:Name="Resolution" Width="90" SelectedIndex="0"                                   >
                         <ComboBoxItem Content="360p" Tag="360p" /><ComboBoxItem Content="720p" Tag="720p" /><ComboBoxItem Content="1080p" Tag="1080p" />
                     </ComboBox>
-                    <Button x:ConnectionId='11' Grid.Column="6" Content="Start"                     Background="#2A8B62" />
-                    <Button x:ConnectionId='12' Grid.Column="7" Content="Stop"                    HorizontalAlignment="Left" Background="#202942" />
+                    <Button x:ConnectionId='11' Grid.Column="6" Content="Start listening"                     Background="#2A8B62" />
+                    <Button x:ConnectionId='12' Grid.Column="7" Content="Stop listening"                    HorizontalAlignment="Left" Background="#202942" />
+                    <Button x:ConnectionId='13' Grid.Column="8" Content="Record"                      HorizontalAlignment="Left" Background="#A84A4A" />
                 </Grid>
 
                 <Border Grid.Row="1" Background="#05070E" BorderBrush="#303A5A" BorderThickness="1" CornerRadius="12" Padding="10">
