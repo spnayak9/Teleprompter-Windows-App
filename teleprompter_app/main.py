@@ -35,36 +35,52 @@ def main() -> int:
     config = ConfigManager()
     settings = config.load()
     manager = None
-    while True:
-        selector = BackendSelectionDialog(settings.device_discovery_backend)
-        if selector.exec() != QDialog.Accepted:
-            return 0
-        selected = selector.selected_backend
-        settings = settings.updated({"device_discovery_backend": selected})
-        config.save(settings)
-        switch_backend = False
+    # The WinUI shell launches this process as a headless service.  Do not
+    # show the interactive backend selector in that mode: it would block the
+    # IPC server from starting and leave the shell showing "bridge unavailable".
+    bridge_only = "--bridge-only" in sys.argv
+    if bridge_only:
+        selected = settings.device_discovery_backend
+        manager = DeviceManager(BackendFactory.create(selected))
+        try:
+            profile = manager.initialize_and_discover()
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Headless backend initialization failed: %s", selected
+            )
+            manager.shutdown()
+            return 1
+    else:
         while True:
-            manager = DeviceManager(BackendFactory.create(selected))
-            try:
-                profile = discover_with_progress(manager)
-                break
-            except Exception as exc:
-                logging.getLogger(__name__).exception("Backend initialization failed: %s", selected)
-                manager.shutdown()
-                message = QMessageBox(QMessageBox.Critical, "Device discovery failed", str(exc))
-                retry = message.addButton("Retry", QMessageBox.AcceptRole)
-                switch = message.addButton("Switch backend", QMessageBox.ActionRole)
-                message.addButton("Exit", QMessageBox.RejectRole)
-                message.exec()
-                if message.clickedButton() is retry:
-                    continue
-                if message.clickedButton() is switch:
-                    switch_backend = True
+            selector = BackendSelectionDialog(settings.device_discovery_backend)
+            if selector.exec() != QDialog.Accepted:
+                return 0
+            selected = selector.selected_backend
+            settings = settings.updated({"device_discovery_backend": selected})
+            config.save(settings)
+            switch_backend = False
+            while True:
+                manager = DeviceManager(BackendFactory.create(selected))
+                try:
+                    profile = discover_with_progress(manager)
                     break
-                return 1
-        if switch_backend:
-            continue
-        break
+                except Exception as exc:
+                    logging.getLogger(__name__).exception("Backend initialization failed: %s", selected)
+                    manager.shutdown()
+                    message = QMessageBox(QMessageBox.Critical, "Device discovery failed", str(exc))
+                    retry = message.addButton("Retry", QMessageBox.AcceptRole)
+                    switch = message.addButton("Switch backend", QMessageBox.ActionRole)
+                    message.addButton("Exit", QMessageBox.RejectRole)
+                    message.exec()
+                    if message.clickedButton() is retry:
+                        continue
+                    if message.clickedButton() is switch:
+                        switch_backend = True
+                        break
+                    return 1
+            if switch_backend:
+                continue
+            break
     controller = TeleprompterController(qt_app, manager, profile)
     ipc_server = None
     try:
@@ -78,7 +94,6 @@ def main() -> int:
         logging.getLogger(__name__).warning("WinUI IPC bridge unavailable: %s", exc)
     # During the WinUI migration, keep Qt alive as a service host without
     # showing its legacy window. Normal launches retain the existing UI.
-    bridge_only = "--bridge-only" in sys.argv
     if bridge_only:
         controller.window.hide()
     else:

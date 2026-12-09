@@ -28,9 +28,9 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                     <TextBlock Text="Python services" Foreground="#9DA8C5" VerticalAlignment="Center" />
-                    <Ellipse x:ConnectionId='9' x:Name="ConnectionDot" Width="9" Height="9" Fill="#7B849A" VerticalAlignment="Center" />
-                    <TextBlock x:ConnectionId='10' x:Name="ConnectionText" Text="Connecting…" Foreground="#DCE3F7" VerticalAlignment="Center" />
-                    <Button x:ConnectionId='11' Content="Refresh"                       Background="#27314F" BorderBrush="#46547B" />
+                    <Ellipse x:ConnectionId='13' x:Name="ConnectionDot" Width="9" Height="9" Fill="#7B849A" VerticalAlignment="Center" />
+                    <TextBlock x:ConnectionId='14' x:Name="ConnectionText" Text="Connecting…" Foreground="#DCE3F7" VerticalAlignment="Center" />
+                    <Button x:ConnectionId='15' Content="Refresh"                       Background="#27314F" BorderBrush="#46547B" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -76,32 +76,32 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Content="View settings" Background="#6845B5" />
-                    <Button Grid.Column="1" Content="Open script" Background="#202942" />
-                    <Button Grid.Column="2" Content="Edit script" Background="#202942" />
+                    <Button x:ConnectionId='7' Grid.Column="1" Content="Open script"                          Background="#202942" />
+                    <Button x:ConnectionId='8' Grid.Column="2" Content="Edit script"                          Background="#202942" />
                     <Button Grid.Column="3" Content="Configure" Background="#202942" />
-                    <ComboBox x:ConnectionId='5' Grid.Column="4" x:Name="BackgroundMode" Width="130" SelectedIndex="1"                                   >
+                    <ComboBox x:ConnectionId='9' Grid.Column="4" x:Name="BackgroundMode" Width="130" SelectedIndex="1"                                   >
                         <ComboBoxItem Content="Color" Tag="color" /><ComboBoxItem Content="Camera preview" Tag="camera" />
                     </ComboBox>
-                    <ComboBox x:ConnectionId='6' Grid.Column="5" x:Name="Resolution" Width="90" SelectedIndex="0"                                   >
+                    <ComboBox x:ConnectionId='10' Grid.Column="5" x:Name="Resolution" Width="90" SelectedIndex="0"                                   >
                         <ComboBoxItem Content="360p" Tag="360p" /><ComboBoxItem Content="720p" Tag="720p" /><ComboBoxItem Content="1080p" Tag="1080p" />
                     </ComboBox>
-                    <Button x:ConnectionId='7' Grid.Column="6" Content="Start"                     Background="#2A8B62" />
-                    <Button x:ConnectionId='8' Grid.Column="7" Content="Stop"                    HorizontalAlignment="Left" Background="#202942" />
+                    <Button x:ConnectionId='11' Grid.Column="6" Content="Start"                     Background="#2A8B62" />
+                    <Button x:ConnectionId='12' Grid.Column="7" Content="Stop"                    HorizontalAlignment="Left" Background="#202942" />
                 </Grid>
 
                 <Border Grid.Row="1" Background="#05070E" BorderBrush="#303A5A" BorderThickness="1" CornerRadius="12" Padding="10">
                     <Grid>
                         <Border Background="#12182A" CornerRadius="8" />
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-                            <FontIcon Glyph="&#xE8B9;" FontSize="44" Foreground="#697696" HorizontalAlignment="Center" />
-                            <TextBlock Text="Teleprompter preview" FontSize="28" Foreground="#E8ECF8" HorizontalAlignment="Center" />
-                            <TextBlock Text="The native preview surface will move here incrementally." Foreground="#96A3C4" HorizontalAlignment="Center" />
-                        </StackPanel>
+                        <ScrollViewer Padding="28" VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:ConnectionId='6' x:Name="ScriptPreview" Text="Loading script…" FontSize="42"
+                                       Foreground="#FFFFFF" TextWrapping="Wrap" LineHeight="58"
+                                       HorizontalAlignment="Stretch" />
+                        </ScrollViewer>
                     </Grid>
                 </Border>
                 <Grid Grid.Row="2" Background="#151B31" Padding="12,0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:ConnectionId='4' x:Name="StatusText" Text="Ready" Foreground="#D8E0F2" VerticalAlignment="Center" />
+                    <TextBlock x:ConnectionId='5' x:Name="StatusText" Text="Ready" Foreground="#D8E0F2" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="Preview · 1280 × 720" Foreground="#9DA8C5" VerticalAlignment="Center" Margin="0,0,18,0" />
                     <TextBlock Grid.Column="2" Text="30 FPS" Foreground="#9DA8C5" VerticalAlignment="Center" />
                 </Grid>
@@ -146,8 +146,11 @@
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Audio" FontSize="16" FontWeight="SemiBold" />
-                                <ComboBox x:ConnectionId='3' Header="Listening microphone" x:Name="MicrophoneSelector" />
-                                <ComboBox Header="Listening sample rate" SelectedIndex="0"><ComboBoxItem Content="8000 Hz" /></ComboBox>
+                                <ComboBox x:ConnectionId='3' Header="Listening microphone" x:Name="MicrophoneSelector"                                       />
+                                <ComboBox x:ConnectionId='4' Header="Listening sample rate" x:Name="SampleRate"                                      >
+                                    <ComboBoxItem Content="8000 Hz" Tag="8000" /><ComboBoxItem Content="16000 Hz" Tag="16000" />
+                                    <ComboBoxItem Content="44100 Hz" Tag="44100" /><ComboBoxItem Content="48000 Hz" Tag="48000" />
+                                </ComboBox>
                                 <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Title="Model guidance" Message="Use the model's profiled sample rate for the fastest highlighting response." />
                             </StackPanel>
                         </Border>

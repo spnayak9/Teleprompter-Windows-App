@@ -190,6 +190,7 @@ class TeleprompterController(QObject):
                 "speech_sample_rate": self.settings.speech_sample_rate,
                 "vosk_model_path": self.settings.vosk_model_path,
             },
+            "script_text": self.current_script_text,
             "cameras": [
                 {"id": camera.device_id, "name": camera.name, "available": camera.available}
                 for camera in self.system_profile.cameras
@@ -216,6 +217,16 @@ class TeleprompterController(QObject):
         elif name == "set_preview":
             allowed = {"preview_background_mode", "preview_resolution", "preview_video_device"}
             self.apply_settings({key: value for key, value in args.items() if key in allowed})
+        elif name == "set_settings":
+            allowed = {
+                "preview_background_mode", "preview_resolution", "preview_video_device",
+                "highlight_microphone_index", "speech_sample_rate", "background_color",
+            }
+            self.apply_settings({key: value for key, value in args.items() if key in allowed})
+        elif name == "update_script":
+            text = args.get("text", "")
+            if isinstance(text, str) and text.strip():
+                self.on_script_pasted(text)
         else:
             logger.warning("Ignoring unknown IPC command: %s", name)
 

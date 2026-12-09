@@ -17,9 +17,33 @@ if (-not (Test-Path -LiteralPath $project)) {
 }
 
 $env:TELEPROMPTER_IPC_PORT = $Port
-$backend = Start-Process -FilePath $python -ArgumentList "-m teleprompter_app.main --bridge-only" -WorkingDirectory $root -PassThru
+$backend = Start-Process -FilePath $python -ArgumentList "-m teleprompter_app.main --bridge-only" -WorkingDirectory $root -PassThru -WindowStyle Hidden
 try {
-    Start-Sleep -Milliseconds 1200
+    # Discovery can take longer than a fixed delay (especially for the
+    # Windows-native backend).  Wait for the actual IPC health endpoint so
+    # WinUI never opens against a dead or still-initialising bridge.
+    $healthUrl = "http://127.0.0.1:$Port/health"
+    $ready = $false
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
+        if ($backend.HasExited) {
+            throw "Python bridge exited before becoming ready (exit code $($backend.ExitCode))."
+        }
+        try {
+            $health = Invoke-RestMethod -Uri $healthUrl -Method Get -TimeoutSec 1
+            if ($health.ok -eq $true) {
+                $ready = $true
+                break
+            }
+        }
+        catch {
+            # The listener may not exist until device discovery has completed.
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not $ready) {
+        throw "Python IPC bridge did not become ready at $healthUrl."
+    }
+
     $msbuild = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft Visual Studio" -Recurse -Filter MSBuild.exe -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -match "\\MSBuild\\Current\\Bin\\amd64\\MSBuild\.exe$" } |
         Select-Object -First 1

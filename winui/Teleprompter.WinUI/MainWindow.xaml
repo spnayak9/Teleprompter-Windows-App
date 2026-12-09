@@ -76,8 +76,8 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Content="View settings" Background="#6845B5" />
-                    <Button Grid.Column="1" Content="Open script" Background="#202942" />
-                    <Button Grid.Column="2" Content="Edit script" Background="#202942" />
+                    <Button Grid.Column="1" Content="Open script" Click="EditScript_Click" Background="#202942" />
+                    <Button Grid.Column="2" Content="Edit script" Click="EditScript_Click" Background="#202942" />
                     <Button Grid.Column="3" Content="Configure" Background="#202942" />
                     <ComboBox Grid.Column="4" x:Name="BackgroundMode" Width="130" SelectedIndex="1" SelectionChanged="Preview_Changed">
                         <ComboBoxItem Content="Color" Tag="color" /><ComboBoxItem Content="Camera preview" Tag="camera" />
@@ -92,11 +92,11 @@
                 <Border Grid.Row="1" Background="#05070E" BorderBrush="#303A5A" BorderThickness="1" CornerRadius="12" Padding="10">
                     <Grid>
                         <Border Background="#12182A" CornerRadius="8" />
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-                            <FontIcon Glyph="&#xE8B9;" FontSize="44" Foreground="#697696" HorizontalAlignment="Center" />
-                            <TextBlock Text="Teleprompter preview" FontSize="28" Foreground="#E8ECF8" HorizontalAlignment="Center" />
-                            <TextBlock Text="The native preview surface will move here incrementally." Foreground="#96A3C4" HorizontalAlignment="Center" />
-                        </StackPanel>
+                        <ScrollViewer Padding="28" VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="ScriptPreview" Text="Loading script…" FontSize="42"
+                                       Foreground="#FFFFFF" TextWrapping="Wrap" LineHeight="58"
+                                       HorizontalAlignment="Stretch" />
+                        </ScrollViewer>
                     </Grid>
                 </Border>
                 <Grid Grid.Row="2" Background="#151B31" Padding="12,0">
@@ -146,8 +146,11 @@
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Audio" FontSize="16" FontWeight="SemiBold" />
-                                <ComboBox Header="Listening microphone" x:Name="MicrophoneSelector" />
-                                <ComboBox Header="Listening sample rate" SelectedIndex="0"><ComboBoxItem Content="8000 Hz" /></ComboBox>
+                                <ComboBox Header="Listening microphone" x:Name="MicrophoneSelector" SelectionChanged="Microphone_Changed" />
+                                <ComboBox Header="Listening sample rate" x:Name="SampleRate" SelectionChanged="SampleRate_Changed">
+                                    <ComboBoxItem Content="8000 Hz" Tag="8000" /><ComboBoxItem Content="16000 Hz" Tag="16000" />
+                                    <ComboBoxItem Content="44100 Hz" Tag="44100" /><ComboBoxItem Content="48000 Hz" Tag="48000" />
+                                </ComboBox>
                                 <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Title="Model guidance" Message="Use the model's profiled sample rate for the fastest highlighting response." />
                             </StackPanel>
                         </Border>
