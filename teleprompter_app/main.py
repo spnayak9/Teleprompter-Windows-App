@@ -19,13 +19,15 @@ from teleprompter_app.ui.backend_selection_dialog import (
     discover_with_progress,
 )
 from teleprompter_app.utils.config import ConfigManager
-from teleprompter_app.utils.logger import configure_logging
+from teleprompter_app.utils.logger import configure_logging, shutdown_logging
 
 
 def main() -> int:
     """Create the Qt application and launch the main controller."""
 
-    configure_logging()
+    logging_context = configure_logging()
+    logger = logging.getLogger(__name__)
+    logger.info("Application startup: Python=%s platform=%s session=%s", sys.version.split()[0], sys.platform, logging_context.session_id)
     qt_app = QApplication(sys.argv)
     qt_app.setApplicationName("AI Teleprompter with Real-Time Speech Highlighting")
     qt_app.setOrganizationName("Teleprompter App")
@@ -69,6 +71,8 @@ def main() -> int:
 
     code = qt_app.exec()
     controller.shutdown()
+    logger.info("Application shutdown complete")
+    shutdown_logging()
     return code
 
 
