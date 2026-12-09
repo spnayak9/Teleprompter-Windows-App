@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "dgSpecHash": "K8GBVHGGZEU=",
+  "success": true,
+  "projectFilePath": "C:\\Offline Documents\\Shared\\Teleprompter Windows App\\winui\\Teleprompter.WinUI\\Teleprompter.WinUI.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.web.webview2\\1.0.2651.64\\microsoft.web.webview2.1.0.2651.64.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.windows.sdk.buildtools\\10.0.22621.756\\microsoft.windows.sdk.buildtools.10.0.22621.756.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.windowsappsdk\\1.6.250205002\\microsoft.windowsappsdk.1.6.250205002.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.34\\microsoft.netcore.app.ref.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.netcore.app.runtime.win-x86\\8.0.34\\microsoft.netcore.app.runtime.win-x86.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.netcore.app.runtime.win-x64\\8.0.34\\microsoft.netcore.app.runtime.win-x64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.netcore.app.runtime.win-arm64\\8.0.34\\microsoft.netcore.app.runtime.win-arm64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.34\\microsoft.windowsdesktop.app.ref.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.windowsdesktop.app.runtime.win-x86\\8.0.34\\microsoft.windowsdesktop.app.runtime.win-x86.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.windowsdesktop.app.runtime.win-x64\\8.0.34\\microsoft.windowsdesktop.app.runtime.win-x64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.windowsdesktop.app.runtime.win-arm64\\8.0.34\\microsoft.windowsdesktop.app.runtime.win-arm64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.34\\microsoft.aspnetcore.app.ref.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.aspnetcore.app.runtime.win-x86\\8.0.34\\microsoft.aspnetcore.app.runtime.win-x86.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.aspnetcore.app.runtime.win-x64\\8.0.34\\microsoft.aspnetcore.app.runtime.win-x64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.aspnetcore.app.runtime.win-arm64\\8.0.34\\microsoft.aspnetcore.app.runtime.win-arm64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.netcore.app.host.win-x64\\8.0.34\\microsoft.netcore.app.host.win-x64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.netcore.app.host.win-x86\\8.0.34\\microsoft.netcore.app.host.win-x86.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.netcore.app.host.win-arm64\\8.0.34\\microsoft.netcore.app.host.win-arm64.8.0.34.nupkg.sha512",
+    "C:\\Users\\Shakti prasad Nayak\\.nuget\\packages\\microsoft.windows.sdk.net.ref\\10.0.19041.57\\microsoft.windows.sdk.net.ref.10.0.19041.57.nupkg.sha512"
+  ],
+  "logs": []
+}

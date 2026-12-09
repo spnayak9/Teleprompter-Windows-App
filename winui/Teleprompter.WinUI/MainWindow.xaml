@@ -5,79 +5,162 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid RequestedTheme="Dark" Background="#0B1020">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="62" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <CommandBar DefaultLabelPosition="Right" IsOpen="True" Grid.Row="0">
-            <AppBarButton Icon="OpenFile" Label="Open script" IsEnabled="False" />
-            <AppBarButton Icon="Edit" Label="Edit script" IsEnabled="False" />
-            <AppBarSeparator />
-            <AppBarButton Icon="Play" Label="Start" Click="Start_Click" />
-            <AppBarButton Icon="Stop" Label="Stop" Click="Stop_Click" />
-            <AppBarButton Icon="Undo" Label="Rewind" Click="Rewind_Click" />
-            <CommandBar.Content>
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                    <TextBlock Text="IPC" VerticalAlignment="Center" Opacity="0.7" />
-                    <Ellipse x:Name="ConnectionDot" Width="10" Height="10" Fill="Gray" VerticalAlignment="Center" />
-                    <TextBlock x:Name="ConnectionText" Text="Connecting…" VerticalAlignment="Center" />
-                    <Button Content="Refresh" Click="Refresh_Click" />
+        <!-- Window chrome / product header -->
+        <Border Grid.Row="0" Background="#151B31" BorderBrush="#2C3655" BorderThickness="0,0,0,1">
+            <Grid Padding="22,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="34" Height="34" CornerRadius="9" Background="#7C4DFF" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE768;" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="AI Teleprompter" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Text="Real-time speech highlighting" FontSize="11" Foreground="#9DA8C5" />
                 </StackPanel>
-            </CommandBar.Content>
-        </CommandBar>
-
-        <ScrollViewer Grid.Row="1" Padding="28" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="22" MaxWidth="1100" HorizontalAlignment="Center">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="AI Teleprompter" Style="{StaticResource TitleTextBlockStyle}" />
-                    <TextBlock Text="WinUI 3 shell · Python services remain active during migration" Opacity="0.7" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                    <TextBlock Text="Python services" Foreground="#9DA8C5" VerticalAlignment="Center" />
+                    <Ellipse x:Name="ConnectionDot" Width="9" Height="9" Fill="#7B849A" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ConnectionText" Text="Connecting…" Foreground="#DCE3F7" VerticalAlignment="Center" />
+                    <Button Content="Refresh" Click="Refresh_Click" Background="#27314F" BorderBrush="#46547B" />
                 </StackPanel>
+            </Grid>
+        </Border>
 
-                <Grid ColumnSpacing="18">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" CornerRadius="12" Padding="24" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-                        <StackPanel Spacing="14">
-                            <TextBlock Text="Teleprompter view" Style="{StaticResource SubtitleTextBlockStyle}" />
-                            <Border Height="320" CornerRadius="8" Background="#101114">
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
-                                    <TextBlock Text="Preview surface" Foreground="White" FontSize="28" HorizontalAlignment="Center" />
-                                    <TextBlock Text="The native view will move here incrementally." Foreground="#B8C4D6" HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </Border>
-                            <TextBlock x:Name="StatusText" Text="Ready" Opacity="0.8" />
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="190" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="382" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Fluent navigation rail -->
+            <Border Grid.Column="0" Background="#11172A" BorderBrush="#293453" BorderThickness="0,0,1,0" Padding="14,18">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="WORKSPACE" FontSize="11" Foreground="#7884A4" Margin="12,0,0,6" />
+                        <Button HorizontalContentAlignment="Left" Background="#6845B5" Foreground="White" Padding="12,10">
+                            <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8A9;" /><TextBlock Text="Teleprompter" /></StackPanel>
+                        </Button>
+                        <Button HorizontalContentAlignment="Left" Background="Transparent" Foreground="#C8D0E6" Padding="12,10">
+                            <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE714;" /><TextBlock Text="Recording" /></StackPanel>
+                        </Button>
+                        <Button HorizontalContentAlignment="Left" Background="Transparent" Foreground="#C8D0E6" Padding="12,10">
+                            <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE70F;" /><TextBlock Text="Script editor" /></StackPanel>
+                        </Button>
+                        <Button HorizontalContentAlignment="Left" Background="Transparent" Foreground="#C8D0E6" Padding="12,10">
+                            <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE713;" /><TextBlock Text="Configuration" /></StackPanel>
+                        </Button>
+                        <Button HorizontalContentAlignment="Left" Background="Transparent" Foreground="#C8D0E6" Padding="12,10">
+                            <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE8B7;" /><TextBlock Text="Projects" /></StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <Button Grid.Row="1" HorizontalContentAlignment="Left" Background="Transparent" Foreground="#9DA8C5" Padding="12,10">
+                        <StackPanel Orientation="Horizontal" Spacing="12"><FontIcon Glyph="&#xE946;" /><TextBlock Text="About" /></StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Main teleprompter workspace -->
+            <Grid Grid.Column="1" Padding="22,18" RowSpacing="14">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="42" /></Grid.RowDefinitions>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Content="View settings" Background="#6845B5" />
+                    <Button Grid.Column="1" Content="Open script" Background="#202942" />
+                    <Button Grid.Column="2" Content="Edit script" Background="#202942" />
+                    <Button Grid.Column="3" Content="Configure" Background="#202942" />
+                    <ComboBox Grid.Column="4" x:Name="BackgroundMode" Width="130" SelectedIndex="1" SelectionChanged="Preview_Changed">
+                        <ComboBoxItem Content="Color" Tag="color" /><ComboBoxItem Content="Camera preview" Tag="camera" />
+                    </ComboBox>
+                    <ComboBox Grid.Column="5" x:Name="Resolution" Width="90" SelectedIndex="0" SelectionChanged="Preview_Changed">
+                        <ComboBoxItem Content="360p" Tag="360p" /><ComboBoxItem Content="720p" Tag="720p" /><ComboBoxItem Content="1080p" Tag="1080p" />
+                    </ComboBox>
+                    <Button Grid.Column="6" Content="Start" Click="Start_Click" Background="#2A8B62" />
+                    <Button Grid.Column="7" Content="Stop" Click="Stop_Click" HorizontalAlignment="Left" Background="#202942" />
+                </Grid>
+
+                <Border Grid.Row="1" Background="#05070E" BorderBrush="#303A5A" BorderThickness="1" CornerRadius="12" Padding="10">
+                    <Grid>
+                        <Border Background="#12182A" CornerRadius="8" />
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                            <FontIcon Glyph="&#xE8B9;" FontSize="44" Foreground="#697696" HorizontalAlignment="Center" />
+                            <TextBlock Text="Teleprompter preview" FontSize="28" Foreground="#E8ECF8" HorizontalAlignment="Center" />
+                            <TextBlock Text="The native preview surface will move here incrementally." Foreground="#96A3C4" HorizontalAlignment="Center" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="2" Background="#151B31" Padding="12,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock x:Name="StatusText" Text="Ready" Foreground="#D8E0F2" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="Preview · 1280 × 720" Foreground="#9DA8C5" VerticalAlignment="Center" Margin="0,0,18,0" />
+                    <TextBlock Grid.Column="2" Text="30 FPS" Foreground="#9DA8C5" VerticalAlignment="Center" />
+                </Grid>
+            </Grid>
 
-                    <StackPanel Grid.Column="1" Spacing="18">
-                        <Border CornerRadius="12" Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-                            <StackPanel Spacing="12">
-                                <TextBlock Text="Preview" Style="{StaticResource SubtitleTextBlockStyle}" />
-                                <ComboBox x:Name="BackgroundMode" Header="Background" SelectedIndex="1" SelectionChanged="Preview_Changed">
-                                    <ComboBoxItem Content="No preview" Tag="none" />
-                                    <ComboBoxItem Content="Color" Tag="color" />
-                                    <ComboBoxItem Content="Camera preview" Tag="camera" />
-                                </ComboBox>
-                                <ComboBox x:Name="Resolution" Header="Resolution" SelectedIndex="0" SelectionChanged="Preview_Changed">
-                                    <ComboBoxItem Content="360p" Tag="360p" />
-                                    <ComboBoxItem Content="720p" Tag="720p" />
-                                    <ComboBoxItem Content="1080p" Tag="1080p" />
-                                </ComboBox>
+            <!-- Settings dashboard -->
+            <Border Grid.Column="2" Background="#151B31" BorderBrush="#293453" BorderThickness="1,0,0,0">
+                <ScrollViewer Padding="18,18,18,24" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" />
+                        <Border Background="#1C2440" CornerRadius="10" Padding="14">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Text" FontSize="16" FontWeight="SemiBold" />
+                                <ComboBox Header="Font" SelectedIndex="0"><ComboBoxItem Content="Arial" /></ComboBox>
+                                <NumberBox Header="Size" Value="42" SpinButtonPlacementMode="Compact" />
+                                <TextBox Header="Color" Text="#FFFFFF" />
+                                <StackPanel Orientation="Horizontal" Spacing="18">
+                                    <CheckBox Content="Bold" /><CheckBox Content="Italic" /><CheckBox Content="Underline" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
-                        <Border CornerRadius="12" Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                        <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
-                                <TextBlock Text="Windows-native devices" Style="{StaticResource SubtitleTextBlockStyle}" />
-                                <TextBlock Text="Cameras" Opacity="0.7" />
-                                <ListView x:Name="Cameras" Height="80" />
-                                <TextBlock Text="Microphones" Opacity="0.7" />
-                                <ListView x:Name="Microphones" Height="80" />
+                                <TextBlock Text="Highlighting" FontSize="16" FontWeight="SemiBold" />
+                                <TextBox Header="Highlight" Text="#FFD166" />
+                                <Slider Header="Scroll speed" Minimum="0" Maximum="100" Value="65" TickFrequency="10" TickPlacement="Outside" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#1C2440" CornerRadius="10" Padding="14">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Project" FontSize="16" FontWeight="SemiBold" />
+                                <TextBox Header="Directory" Text="Choose a project folder" />
+                                <Button Content="Select project folder" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#1C2440" CornerRadius="10" Padding="14">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Input" FontSize="16" FontWeight="SemiBold" />
+                                <ComboBox Header="Mode" SelectedIndex="0"><ComboBoxItem Content="Plain text" /></ComboBox>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#1C2440" CornerRadius="10" Padding="14">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Audio" FontSize="16" FontWeight="SemiBold" />
+                                <ComboBox Header="Listening microphone" x:Name="MicrophoneSelector" />
+                                <ComboBox Header="Listening sample rate" SelectedIndex="0"><ComboBoxItem Content="8000 Hz" /></ComboBox>
+                                <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Title="Model guidance" Message="Use the model's profiled sample rate for the fastest highlighting response." />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#1C2440" CornerRadius="10" Padding="14">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Camera devices" FontSize="16" FontWeight="SemiBold" />
+                                <ListView x:Name="Cameras" Height="90" />
+                                <TextBlock Text="The WinUI shell is ready for preview-frame migration." FontSize="12" Foreground="#9DA8C5" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </Grid>
-            </StackPanel>
-        </ScrollViewer>
+                </ScrollViewer>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

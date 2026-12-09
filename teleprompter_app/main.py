@@ -76,7 +76,13 @@ def main() -> int:
         ipc_server.start()
     except (OSError, ValueError) as exc:
         logging.getLogger(__name__).warning("WinUI IPC bridge unavailable: %s", exc)
-    controller.show()
+    # During the WinUI migration, keep Qt alive as a service host without
+    # showing its legacy window. Normal launches retain the existing UI.
+    bridge_only = "--bridge-only" in sys.argv
+    if bridge_only:
+        controller.window.hide()
+    else:
+        controller.show()
     manager.start_monitoring()
 
     code = qt_app.exec()

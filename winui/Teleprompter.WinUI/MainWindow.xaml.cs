@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
 namespace Teleprompter.WinUI;
@@ -28,7 +29,7 @@ public sealed partial class MainWindow : Window
             ConnectionText.Text = "Connected to Python";
             StatusText.Text = $"Status: {state["status"]?.ToString() ?? "ready"} · Backend: {state["backend_label"]?.ToString() ?? "unknown"}";
             Populate(Cameras, state["cameras"]?.AsArray());
-            Populate(Microphones, state["microphones"]?.AsArray());
+            PopulateCombo(MicrophoneSelector, state["microphones"]?.AsArray());
         }
         catch (Exception ex)
         {
@@ -44,6 +45,15 @@ public sealed partial class MainWindow : Window
         if (items is null) return;
         foreach (var item in items)
             target.Items.Add((item as JsonObject)?["name"]?.ToString() ?? "Unnamed device");
+    }
+
+    private static void PopulateCombo(ComboBox target, JsonArray? items)
+    {
+        target.Items.Clear();
+        if (items is null) return;
+        foreach (var item in items)
+            target.Items.Add((item as JsonObject)?["name"]?.ToString() ?? "Unnamed device");
+        if (target.Items.Count > 0) target.SelectedIndex = 0;
     }
 
     private async Task SendAsync(string name, JsonObject? args = null)
@@ -63,8 +73,8 @@ public sealed partial class MainWindow : Window
 
     private async void Preview_Changed(object sender, Microsoft.UI.Xaml.Controls.SelectionChangedEventArgs e)
     {
-        if (BackgroundMode.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem mode ||
-            Resolution.SelectedItem is not Microsoft.UI.Xaml.Controls.ComboBoxItem resolution) return;
+        if (BackgroundMode.SelectedItem is not ComboBoxItem mode ||
+            Resolution.SelectedItem is not ComboBoxItem resolution) return;
         await SendAsync("set_preview", new JsonObject {
             ["preview_background_mode"] = mode.Tag?.ToString(),
             ["preview_resolution"] = resolution.Tag?.ToString(),

@@ -7,7 +7,10 @@ surface, device state, preview settings, and basic listening commands.
 
 ## Run
 
-1. Start the Python app: `python -m teleprompter_app.main`.
+1. Run `powershell -ExecutionPolicy Bypass -File .\tools\run_winui.ps1`.
+   This starts the Python service host with its legacy window hidden and then
+   launches the WinUI shell. Alternatively, start the Python app with
+   `python -m teleprompter_app.main` and open the project manually.
 2. Open `winui/Teleprompter.WinUI/Teleprompter.WinUI.csproj` in Visual Studio
    with the Windows App SDK / WinUI workload installed.
 3. Run the `x64` target. The shell reports when the Python bridge is unavailable.
