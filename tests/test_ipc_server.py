@@ -18,7 +18,9 @@ class IpcServerTests(unittest.TestCase):
         try:
             base = f"http://127.0.0.1:{server.address[1]}"
             with urlopen(base + "/health") as response:
-                self.assertTrue(json.load(response)["ok"])
+                health = json.load(response)
+                self.assertTrue(health["ok"])
+                self.assertEqual(health["protocol"], 1)
             with urlopen(base + "/state") as response:
                 self.assertEqual(json.load(response), {"status": "ready"})
             request = Request(
@@ -29,7 +31,34 @@ class IpcServerTests(unittest.TestCase):
             )
             with urlopen(request) as response:
                 self.assertEqual(response.status, 202)
-            self.assertEqual(commands, [("start_listening", {"x": 1})])
+                accepted = json.load(response)
+                self.assertTrue(accepted["accepted"])
+                self.assertTrue(accepted["request_id"])
+                self.assertEqual(accepted["protocol"], 1)
+            load_request = Request(
+                base + "/command",
+                data=json.dumps({
+                    "name": "load_script",
+                    "args": {"path": "C:/scripts/demo.md", "input_mode": "markdown"},
+                }).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(load_request) as response:
+                self.assertEqual(response.status, 202)
+            self.assertEqual(commands, [
+                ("start_listening", {"x": 1}),
+                ("load_script", {"path": "C:/scripts/demo.md", "input_mode": "markdown"}),
+            ])
+
+            invalid = Request(
+                base + "/command",
+                data=json.dumps({"args": {}}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(Exception):
+                urlopen(invalid)
         finally:
             server.close()
 

@@ -75,10 +75,10 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="42" /></Grid.RowDefinitions>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <Button Grid.Column="0" Content="View settings" Background="#6845B5" />
-                    <Button Grid.Column="1" Content="Open script" Click="EditScript_Click" Background="#202942" />
+                    <Button Grid.Column="0" Content="View settings" Click="ViewSettings_Click" Background="#6845B5" />
+                    <Button Grid.Column="1" Content="Open script" Click="OpenScript_Click" Background="#202942" />
                     <Button Grid.Column="2" Content="Edit script" Click="EditScript_Click" Background="#202942" />
-                    <Button Grid.Column="3" Content="Configure" Background="#202942" />
+                    <Button Grid.Column="3" Content="Configure" Click="Configure_Click" Background="#202942" />
                     <ComboBox Grid.Column="4" x:Name="BackgroundMode" Width="130" SelectedIndex="1" SelectionChanged="Preview_Changed">
                         <ComboBoxItem Content="Color" Tag="color" /><ComboBoxItem Content="Camera preview" Tag="camera" />
                     </ComboBox>
@@ -87,7 +87,7 @@
                     </ComboBox>
                     <Button Grid.Column="6" Content="Start listening" Click="Start_Click" Background="#2A8B62" />
                     <Button Grid.Column="7" Content="Stop listening" Click="Stop_Click" HorizontalAlignment="Left" Background="#202942" />
-                    <Button Grid.Column="8" Content="Record" Click="Record_Click" HorizontalAlignment="Left" Background="#A84A4A" />
+                    <Button Grid.Column="8" x:Name="RecordButton" Content="Record" Click="Record_Click" HorizontalAlignment="Left" Background="#A84A4A" />
                 </Grid>
 
                 <Border Grid.Row="1" Background="#05070E" BorderBrush="#303A5A" BorderThickness="1" CornerRadius="12" Padding="10">
@@ -116,32 +116,36 @@
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Text" FontSize="16" FontWeight="SemiBold" />
-                                <ComboBox Header="Font" SelectedIndex="0"><ComboBoxItem Content="Arial" /></ComboBox>
-                                <NumberBox Header="Size" Value="42" SpinButtonPlacementMode="Compact" />
-                                <TextBox Header="Color" Text="#FFFFFF" />
+                                <ComboBox Header="Font" x:Name="FontSelector" SelectedIndex="0"><ComboBoxItem Content="Arial" /><ComboBoxItem Content="Calibri" /><ComboBoxItem Content="Segoe UI" /></ComboBox>
+                                <NumberBox Header="Size" x:Name="FontSize" Value="42" Minimum="18" Maximum="120" SpinButtonPlacementMode="Compact" />
+                                <TextBox Header="Color" x:Name="TextColor" Text="#FFFFFF" />
                                 <StackPanel Orientation="Horizontal" Spacing="18">
-                                    <CheckBox Content="Bold" /><CheckBox Content="Italic" /><CheckBox Content="Underline" />
+                                    <CheckBox x:Name="BoldText" Content="Bold" /><CheckBox x:Name="ItalicText" Content="Italic" /><CheckBox x:Name="UnderlineText" Content="Underline" />
                                 </StackPanel>
+                                <Button Content="Apply text settings" Click="ApplySettings_Click" HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Highlighting" FontSize="16" FontWeight="SemiBold" />
-                                <TextBox Header="Highlight" Text="#FFD166" />
-                                <Slider Header="Scroll speed" Minimum="0" Maximum="100" Value="65" TickFrequency="10" TickPlacement="Outside" />
+                                <TextBox Header="Highlight" x:Name="HighlightColor" Text="#FFD166" />
+                                <Slider Header="Scroll speed" x:Name="ScrollSpeed" Minimum="1" Maximum="100" Value="65" TickFrequency="10" TickPlacement="Outside" />
+                                <Button Content="Apply highlighting settings" Click="ApplySettings_Click" HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Project" FontSize="16" FontWeight="SemiBold" />
-                                <TextBox Header="Directory" Text="Choose a project folder" />
-                                <Button Content="Select project folder" HorizontalAlignment="Left" />
+                                <TextBox Header="Directory" x:Name="ProjectDirectory" Text="Choose a project folder" IsReadOnly="True" />
+                                <Button Content="Select project folder" Click="SelectProject_Click" HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Input" FontSize="16" FontWeight="SemiBold" />
-                                <ComboBox Header="Mode" SelectedIndex="0"><ComboBoxItem Content="Plain text" /></ComboBox>
+                                <ComboBox Header="Mode" x:Name="InputMode" SelectedIndex="0" SelectionChanged="InputMode_Changed">
+                                    <ComboBoxItem Content="Auto from file" Tag="" /><ComboBoxItem Content="Plain text" Tag="plain" /><ComboBoxItem Content="Markdown" Tag="markdown" /><ComboBoxItem Content="HTML" Tag="html" />
+                                </ComboBox>
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
@@ -149,17 +153,15 @@
                                 <TextBlock Text="Audio" FontSize="16" FontWeight="SemiBold" />
                                 <ComboBox Header="Listening microphone" x:Name="MicrophoneSelector" SelectionChanged="Microphone_Changed" />
                                 <ComboBox Header="Listening sample rate" x:Name="SampleRate" SelectionChanged="SampleRate_Changed">
-                                    <ComboBoxItem Content="8000 Hz" Tag="8000" /><ComboBoxItem Content="16000 Hz" Tag="16000" />
-                                    <ComboBoxItem Content="44100 Hz" Tag="44100" /><ComboBoxItem Content="48000 Hz" Tag="48000" />
                                 </ComboBox>
-                                <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Title="Model guidance" Message="Use the model's profiled sample rate for the fastest highlighting response." />
+                                <InfoBar x:Name="ModelGuidance" IsOpen="True" IsClosable="False" Severity="Informational" Title="Model guidance" Message="Loading model profile..." />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Camera devices" FontSize="16" FontWeight="SemiBold" />
-                                <ListView x:Name="Cameras" Height="90" />
-                                <TextBlock Text="The WinUI shell is ready for preview-frame migration." FontSize="12" Foreground="#9DA8C5" TextWrapping="Wrap" />
+                                <ListView x:Name="Cameras" Height="90" SelectionChanged="Camera_Changed" />
+                                <Button Content="Refresh devices" Click="RefreshDevices_Click" HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

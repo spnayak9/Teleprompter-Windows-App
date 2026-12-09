@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -51,11 +52,16 @@ class _Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(size) or b"{}")
             if not isinstance(payload, dict) or not isinstance(payload.get("name"), str):
                 raise ValueError("command payload must contain a string name")
+            request_id = payload.get("request_id") or uuid.uuid4().hex
             self.bridge.dispatch(payload["name"], payload.get("args", {}))
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             self._write(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
-        self._write(HTTPStatus.ACCEPTED, {"accepted": True})
+        except Exception as exc:  # noqa: BLE001 - convert backend failures to protocol errors
+            logger.exception("IPC command failed")
+            self._write(HTTPStatus.INTERNAL_SERVER_ERROR, {"accepted": False, "error": str(exc)})
+            return
+        self._write(HTTPStatus.ACCEPTED, {"accepted": True, "request_id": request_id, "protocol": 1})
 
 
 class TeleprompterIpcServer:

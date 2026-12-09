@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QMessageBox
 from teleprompter_app.utils.config import ConfigManager, AppSettings
 from teleprompter_app.ui.main_window import MainWindow
 from teleprompter_app.speech.recognizer import RecognitionResult
-from teleprompter_app.speech.vosk_engine import VoskSpeechRecognizer
+from teleprompter_app.speech.vosk_engine import VoskSpeechRecognizer, detect_model_sample_rate
 from teleprompter_app.core.parser import ScriptParser, InputType
 from teleprompter_app.core.tokenizer import ScriptTokenizer
 from teleprompter_app.core.alignment import AlignmentEngine
@@ -105,6 +105,10 @@ class TeleprompterController(QObject):
         self.current_script_tokens: list = []
         self.current_recording_paths = None
         self.current_recording_mode = None
+        self._highlighter_devices: list[MicrophoneDevice] = []
+        self._last_recognition_status = "Ready"
+        self._model_profile_cache_path = ""
+        self._model_profile_cache: dict[str, object] = {}
         self._is_recording = False
         self._preview_restart_pending = False
         self._preview_initialized = False
@@ -161,7 +165,7 @@ class TeleprompterController(QObject):
         
         # Recognition -> Controller/UI
         self.recognition_bridge.result_ready.connect(self._on_recognition_result)
-        self.recognition_bridge.status_changed.connect(self.window.set_status)
+        self.recognition_bridge.status_changed.connect(self._on_recognition_status)
         self.recognition_bridge.error_occurred.connect(self._on_recognition_error)
         
         # Highlighter -> Timeline
@@ -179,25 +183,69 @@ class TeleprompterController(QObject):
 
     def ipc_snapshot(self) -> dict:
         """Return a JSON-safe snapshot for the native WinUI shell."""
+        model_path = Path(self.settings.vosk_model_path).expanduser()
+        model_key = str(model_path.resolve()) if model_path.exists() else str(model_path)
+        if model_key != self._model_profile_cache_path:
+            model_profile = {
+                "path": str(model_path),
+                "exists": model_path.is_dir(),
+                "sample_rate": detect_model_sample_rate(model_path) if model_path.is_dir() else None,
+                "size_mb": 0,
+                "runtime_grammar": False,
+            }
+            if model_path.is_dir():
+                try:
+                    model_profile["size_mb"] = round(
+                        sum(item.stat().st_size for item in model_path.rglob("*") if item.is_file()) / (1024 * 1024),
+                        1,
+                    )
+                    model_profile["runtime_grammar"] = (
+                        (model_path / "graph" / "HCLr.fst").exists()
+                        and (model_path / "graph" / "Gr.fst").exists()
+                    )
+                except OSError:
+                    pass
+            self._model_profile_cache_path = model_key
+            self._model_profile_cache = model_profile
+        model_profile = self._model_profile_cache
         return {
-            "status": "recording" if self._is_recording else "ready",
+            "status": "recording" if self._is_recording else ("listening" if self.recognizer and self.recognizer.is_running else "ready"),
+            "recognition_status": self._last_recognition_status,
+            "highlight_index": self.current_highlight_index,
             "backend": self.system_profile.discovery_backend,
             "backend_label": self.system_profile.discovery_backend_label,
+            "backend_capabilities": list(self.system_profile.backend_capabilities),
             "settings": {
+                **self.settings.to_dict(),
                 "preview_background_mode": self.settings.preview_background_mode,
                 "preview_resolution": self.settings.preview_resolution,
                 "recording_mode": self.settings.recording_mode,
                 "speech_sample_rate": self.settings.speech_sample_rate,
                 "vosk_model_path": self.settings.vosk_model_path,
             },
+            "model_profile": model_profile,
             "script_text": self.current_script_text,
             "cameras": [
-                {"id": camera.device_id, "name": camera.name, "available": camera.available}
+                {
+                    "id": camera.device_id,
+                    "name": camera.name,
+                    "available": camera.available,
+                    "opencv_index": camera.opencv_index,
+                    "resolutions": sorted({mode.resolution for mode in camera.formats}),
+                    "frame_rates": sorted({mode.fps for mode in camera.formats}),
+                }
                 for camera in self.system_profile.cameras
             ],
             "microphones": [
-                {"id": microphone.device_id, "name": microphone.name, "available": microphone.available}
-                for microphone in self.system_profile.audio_inputs
+                {
+                    "id": microphone.index,
+                    "name": microphone.label,
+                    "available": True,
+                    "default_sample_rate": microphone.default_sample_rate,
+                    "supported_sample_rates": list(microphone.supported_sample_rates),
+                    "host_api": microphone.host_api,
+                }
+                for microphone in self._highlighter_devices
             ],
         }
 
@@ -219,18 +267,30 @@ class TeleprompterController(QObject):
         elif name == "rewind":
             self.rewind_script()
         elif name == "set_preview":
-            allowed = {"preview_background_mode", "preview_resolution", "preview_video_device"}
+            allowed = {"preview_background_mode", "preview_resolution", "preview_video_device", "background_color", "camera_transform"}
             self.apply_settings({key: value for key, value in args.items() if key in allowed})
         elif name == "set_settings":
             allowed = {
                 "preview_background_mode", "preview_resolution", "preview_video_device",
                 "highlight_microphone_index", "speech_sample_rate", "background_color",
+                "font_family", "font_size", "text_color", "bold", "italic", "underline",
+                "highlight_color", "scroll_speed", "input_mode", "vosk_model_path", "output_dir",
+                "recording_mode",
             }
             self.apply_settings({key: value for key, value in args.items() if key in allowed})
+        elif name == "refresh_devices":
+            if self.device_manager is not None:
+                self.device_manager.refresh_async()
+                self._refresh_microphones()
         elif name == "update_script":
             text = args.get("text", "")
-            if isinstance(text, str) and text.strip():
+            if isinstance(text, str):
                 self.on_script_pasted(text)
+        elif name == "load_script":
+            path = args.get("path", "")
+            input_mode = args.get("input_mode", "")
+            if isinstance(path, str) and path.strip():
+                self.load_script(path, input_mode if isinstance(input_mode, str) else "")
         else:
             logger.warning("Ignoring unknown IPC command: %s", name)
 
@@ -400,6 +460,7 @@ class TeleprompterController(QObject):
             devices = self.mic_manager.list_input_devices(
                 HIGHLIGHTER_SAMPLE_RATE_CANDIDATES | native_rates
             )
+            self._highlighter_devices = devices
             selected = self.settings.highlight_microphone_index
             if selected < 0:
                 selected = self.settings.microphone_index
@@ -412,6 +473,7 @@ class TeleprompterController(QObject):
             for _channels, _bits, rate in audio_input.formats
         }
         devices = self.mic_manager.list_input_devices(probed_rates)
+        self._highlighter_devices = devices
         selected = self.settings.highlight_microphone_index
         if selected < 0:
             selected = self.settings.microphone_index
@@ -592,9 +654,14 @@ class TeleprompterController(QObject):
         self.window.highlight_word(index)
 
     def _on_recognition_error(self, message: str):
+        self._last_recognition_status = f"Error: {message}"
         logger.error(f"Recognition Error: {message}")
         self.stop_listening()
         QMessageBox.critical(self.window, "Recognition Error", message)
+
+    def _on_recognition_status(self, message: str) -> None:
+        self._last_recognition_status = message
+        self.window.set_status(message)
 
     def _get_video_extension(self, settings: AppSettings) -> str:
         container = (getattr(settings, "container", "") or "").strip().lower().lstrip(".")

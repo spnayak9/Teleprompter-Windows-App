@@ -1,0 +1,27 @@
+# PySide6 → WinUI 3 Migration Matrix
+
+This inventory is based on the current source tree. `Implemented` means the WinUI shell/IPC path exists; it does not yet mean parity is verified.
+
+| ID | Existing functionality | Source | PySide6 dependency | WinUI 3 equivalent | Backend | Complexity | Acceptance criteria | Tests | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| UI-001 | Startup backend selection and discovery progress | `ui/backend_selection_dialog.py`, `main.py` | `QDialog`, worker signals | Startup `ContentDialog` + async service state | Native/FFmpeg discovery | High | Continue/Exit, persisted backend, actionable failures | `test_device_discovery.py` | Pending |
+| UI-002 | Main command bar and recording controls | `ui/main_window.py` | `QMainWindow`, `QToolBar`, signals | `CommandBar`, `ComboBox`, `Button` | Controller/recording | Medium | Enabled states and all recording modes match Qt | `test_config_dialog_layout.py` | Implemented, not tested |
+| UI-003 | Teleprompter document and word highlighting | `ui/teleprompter_view.py`, `core/alignment.py` | `QTextBrowser`, HTML cursor updates | Custom WinUI text surface/DirectWrite | Alignment/Vosk | Critical | Long scripts highlight and scroll without rebuilding document | `test_live_highlighting.py` | Partial (text only) |
+| UI-004 | Manual keyboard navigation and rewind | `ui/main_window.py`, `app.py` | Qt actions/shortcuts | `KeyboardAccelerator`, commands | Alignment engine | Medium | Arrow/Page keys match legacy positions | `test_live_highlighting.py` | Pending |
+| UI-005 | Settings dock (text/highlight/project/input/audio) | `ui/settings_panel.py` | QWidget layouts, signals | Collapsible `ScrollViewer` settings pane | Config/Vosk | High | Save/load every field; validation is inline | `test_project_and_vosk_settings.py` | Partial |
+| UI-006 | Microphone discovery/rates and refresh | `ui/settings_panel.py`, `audio/mic_manager.py` | ComboBox signals | `ComboBox`, async refresh | Native/FFmpeg/audio | High | Stable IDs, probed rates, hot-plug updates | `test_microphone_rates.py`, `test_vosk_sample_rates.py` | Partial |
+| UI-007 | Script open/parse (plain/Markdown/HTML/SRT) | `app.py`, `core/parser.py` | `QFileDialog`, editor signals | Windows picker + async parse service | Parser/tokenizer | Medium | Extracted text preserves paragraphs and Unicode | `test_script_import_editor.py` | Partial |
+| UI-008 | Script editor transformations | `ui/script_editor.py` | `QDialog`, `QTextEdit`, undo stack | `ContentDialog` + `RichEditBox` commands | Parser/tokenizer | Medium | Undo/redo, special-character/line/lowercase transforms | `test_script_import_editor.py` | Partial |
+| UI-009 | Recording configuration Device/Video/Output/Subtitles | `ui_config.py`, `ui/main_window.py` | dialogs, tabs, spin boxes | `TabView`/settings window with draft state | Config/FFmpeg/native | Critical | Save commits, Cancel discards, all fields preserved | `test_config_dialog_layout.py`, `test_subtitle_presets.py` | Pending |
+| UI-010 | Camera preview, transform, aspect fitting | `preview.py`, `app.py` | Qt image/widget updates | `SwapChainPanel`/D3D11 with CPU fallback | Native camera/FFmpeg | Critical | Correct aspect ratio, no UI blocking, no frame drops introduced | `test_preview_layout.py`, `test_preview_lifecycle.py` | Pending |
+| UI-011 | Speech recognition and model guidance | `speech/*`, `app.py` | QThread/signals, dialogs | Background service + `InfoBar` | Vosk/audio | Critical | Same model/sample-rate behavior and errors | `test_vosk_sample_rates.py`, `test_live_highlighting.py` | Backend retained |
+| UI-012 | Recording start/stop and FFmpeg process lifecycle | `recording/*`, `app.py` | Qt timers/signals | async commands + state machine | FFmpeg/FFprobe | Critical | Audio/video/SRT modes, cancellation, cleanup | `test_media_metadata.py`, `test_media_tools.py` | Partial |
+| UI-013 | Recording completion and verified metadata | `app.py`, `recording/media_probe.py` | `QMessageBox` | `ContentDialog`/completion page | FFprobe/file manager | High | Only real files shown with metadata | `test_media_metadata.py` | Pending |
+| UI-014 | Subtitle generation (phrase/word) | `recording/subtitle_*` | Qt status/dialog updates | Progress/status UI | Timeline/generator | High | Existing variants and timing remain unchanged | `test_subtitle_presets.py` | Backend retained |
+| UI-015 | Error/status/diagnostics | `app.py`, `utils/logger.py` | QMessageBox/status bar | `InfoBar`, `ContentDialog`, log service | All services | Medium | Actionable errors, no silent fallback | regression tests required | Partial |
+| IPC-001 | Local frontend/backend protocol | `bridge/ipc_server.py` | N/A | `HttpClient` service (versioned later) | Python process | Medium | Health/state/commands, request errors, shutdown | `test_ipc_server.py`, bridge smoke script | Implemented |
+| NATIVE-001 | Windows Media Foundation/WASAPI discovery | `native/*`, `device_discovery/windows_native_backend.py` | backend only | WinUI consumes normalized profile | C++ DLL | Critical | Native backend remains independent of UI | `test_device_discovery.py` | Backend retained |
+
+## Known parity blockers
+
+The current bridge transfers state and commands only. Live camera frames require a shared-memory or Direct3D texture path; they must not be serialized as JSON/Base64. Recording configuration needs a typed draft/commit IPC model. These are intentionally tracked as `Pending`, not represented by placeholder controls.

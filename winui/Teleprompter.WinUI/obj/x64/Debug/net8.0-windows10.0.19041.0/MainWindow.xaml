@@ -28,9 +28,9 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                     <TextBlock Text="Python services" Foreground="#9DA8C5" VerticalAlignment="Center" />
-                    <Ellipse x:ConnectionId='14' x:Name="ConnectionDot" Width="9" Height="9" Fill="#7B849A" VerticalAlignment="Center" />
-                    <TextBlock x:ConnectionId='15' x:Name="ConnectionText" Text="Connecting…" Foreground="#DCE3F7" VerticalAlignment="Center" />
-                    <Button x:ConnectionId='16' Content="Refresh"                       Background="#27314F" BorderBrush="#46547B" />
+                    <Ellipse x:ConnectionId='31' x:Name="ConnectionDot" Width="9" Height="9" Fill="#7B849A" VerticalAlignment="Center" />
+                    <TextBlock x:ConnectionId='32' x:Name="ConnectionText" Text="Connecting…" Foreground="#DCE3F7" VerticalAlignment="Center" />
+                    <Button x:ConnectionId='33' Content="Refresh"                       Background="#27314F" BorderBrush="#46547B" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -75,26 +75,26 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="42" /></Grid.RowDefinitions>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <Button Grid.Column="0" Content="View settings" Background="#6845B5" />
-                    <Button x:ConnectionId='7' Grid.Column="1" Content="Open script"                          Background="#202942" />
-                    <Button x:ConnectionId='8' Grid.Column="2" Content="Edit script"                          Background="#202942" />
-                    <Button Grid.Column="3" Content="Configure" Background="#202942" />
-                    <ComboBox x:ConnectionId='9' Grid.Column="4" x:Name="BackgroundMode" Width="130" SelectedIndex="1"                                   >
+                    <Button x:ConnectionId='22' Grid.Column="0" Content="View settings"                            Background="#6845B5" />
+                    <Button x:ConnectionId='23' Grid.Column="1" Content="Open script"                          Background="#202942" />
+                    <Button x:ConnectionId='24' Grid.Column="2" Content="Edit script"                          Background="#202942" />
+                    <Button x:ConnectionId='25' Grid.Column="3" Content="Configure"                         Background="#202942" />
+                    <ComboBox x:ConnectionId='26' Grid.Column="4" x:Name="BackgroundMode" Width="130" SelectedIndex="1"                                   >
                         <ComboBoxItem Content="Color" Tag="color" /><ComboBoxItem Content="Camera preview" Tag="camera" />
                     </ComboBox>
-                    <ComboBox x:ConnectionId='10' Grid.Column="5" x:Name="Resolution" Width="90" SelectedIndex="0"                                   >
+                    <ComboBox x:ConnectionId='27' Grid.Column="5" x:Name="Resolution" Width="90" SelectedIndex="0"                                   >
                         <ComboBoxItem Content="360p" Tag="360p" /><ComboBoxItem Content="720p" Tag="720p" /><ComboBoxItem Content="1080p" Tag="1080p" />
                     </ComboBox>
-                    <Button x:ConnectionId='11' Grid.Column="6" Content="Start listening"                     Background="#2A8B62" />
-                    <Button x:ConnectionId='12' Grid.Column="7" Content="Stop listening"                    HorizontalAlignment="Left" Background="#202942" />
-                    <Button x:ConnectionId='13' Grid.Column="8" Content="Record"                      HorizontalAlignment="Left" Background="#A84A4A" />
+                    <Button x:ConnectionId='28' Grid.Column="6" Content="Start listening"                     Background="#2A8B62" />
+                    <Button x:ConnectionId='29' Grid.Column="7" Content="Stop listening"                    HorizontalAlignment="Left" Background="#202942" />
+                    <Button x:ConnectionId='30' Grid.Column="8" x:Name="RecordButton" Content="Record"                      HorizontalAlignment="Left" Background="#A84A4A" />
                 </Grid>
 
                 <Border Grid.Row="1" Background="#05070E" BorderBrush="#303A5A" BorderThickness="1" CornerRadius="12" Padding="10">
                     <Grid>
                         <Border Background="#12182A" CornerRadius="8" />
                         <ScrollViewer Padding="28" VerticalScrollBarVisibility="Auto">
-                            <TextBlock x:ConnectionId='6' x:Name="ScriptPreview" Text="Loading script…" FontSize="42"
+                            <TextBlock x:ConnectionId='21' x:Name="ScriptPreview" Text="Loading script…" FontSize="42"
                                        Foreground="#FFFFFF" TextWrapping="Wrap" LineHeight="58"
                                        HorizontalAlignment="Stretch" />
                         </ScrollViewer>
@@ -102,7 +102,7 @@
                 </Border>
                 <Grid Grid.Row="2" Background="#151B31" Padding="12,0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock x:ConnectionId='5' x:Name="StatusText" Text="Ready" Foreground="#D8E0F2" VerticalAlignment="Center" />
+                    <TextBlock x:ConnectionId='20' x:Name="StatusText" Text="Ready" Foreground="#D8E0F2" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="Preview · 1280 × 720" Foreground="#9DA8C5" VerticalAlignment="Center" Margin="0,0,18,0" />
                     <TextBlock Grid.Column="2" Text="30 FPS" Foreground="#9DA8C5" VerticalAlignment="Center" />
                 </Grid>
@@ -116,50 +116,52 @@
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Text" FontSize="16" FontWeight="SemiBold" />
-                                <ComboBox Header="Font" SelectedIndex="0"><ComboBoxItem Content="Arial" /></ComboBox>
-                                <NumberBox Header="Size" Value="42" SpinButtonPlacementMode="Compact" />
-                                <TextBox Header="Color" Text="#FFFFFF" />
+                                <ComboBox x:ConnectionId='13' Header="Font" x:Name="FontSelector" SelectedIndex="0"><ComboBoxItem Content="Arial" /><ComboBoxItem Content="Calibri" /><ComboBoxItem Content="Segoe UI" /></ComboBox>
+                                <NumberBox x:ConnectionId='14' Header="Size" x:Name="FontSize" Value="42" Minimum="18" Maximum="120" SpinButtonPlacementMode="Compact" />
+                                <TextBox x:ConnectionId='15' Header="Color" x:Name="TextColor" Text="#FFFFFF" />
                                 <StackPanel Orientation="Horizontal" Spacing="18">
-                                    <CheckBox Content="Bold" /><CheckBox Content="Italic" /><CheckBox Content="Underline" />
+                                    <CheckBox x:ConnectionId='17' x:Name="BoldText" Content="Bold" /><CheckBox x:ConnectionId='18' x:Name="ItalicText" Content="Italic" /><CheckBox x:ConnectionId='19' x:Name="UnderlineText" Content="Underline" />
                                 </StackPanel>
+                                <Button x:ConnectionId='16' Content="Apply text settings"                             HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Highlighting" FontSize="16" FontWeight="SemiBold" />
-                                <TextBox Header="Highlight" Text="#FFD166" />
-                                <Slider Header="Scroll speed" Minimum="0" Maximum="100" Value="65" TickFrequency="10" TickPlacement="Outside" />
+                                <TextBox x:ConnectionId='10' Header="Highlight" x:Name="HighlightColor" Text="#FFD166" />
+                                <Slider x:ConnectionId='11' Header="Scroll speed" x:Name="ScrollSpeed" Minimum="1" Maximum="100" Value="65" TickFrequency="10" TickPlacement="Outside" />
+                                <Button x:ConnectionId='12' Content="Apply highlighting settings"                             HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Project" FontSize="16" FontWeight="SemiBold" />
-                                <TextBox Header="Directory" Text="Choose a project folder" />
-                                <Button Content="Select project folder" HorizontalAlignment="Left" />
+                                <TextBox x:ConnectionId='8' Header="Directory" x:Name="ProjectDirectory" Text="Choose a project folder" IsReadOnly="True" />
+                                <Button x:ConnectionId='9' Content="Select project folder"                             HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Input" FontSize="16" FontWeight="SemiBold" />
-                                <ComboBox Header="Mode" SelectedIndex="0"><ComboBoxItem Content="Plain text" /></ComboBox>
+                                <ComboBox x:ConnectionId='7' Header="Mode" x:Name="InputMode" SelectedIndex="0"                                     >
+                                    <ComboBoxItem Content="Auto from file" Tag="" /><ComboBoxItem Content="Plain text" Tag="plain" /><ComboBoxItem Content="Markdown" Tag="markdown" /><ComboBoxItem Content="HTML" Tag="html" />
+                                </ComboBox>
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Audio" FontSize="16" FontWeight="SemiBold" />
-                                <ComboBox x:ConnectionId='3' Header="Listening microphone" x:Name="MicrophoneSelector"                                       />
-                                <ComboBox x:ConnectionId='4' Header="Listening sample rate" x:Name="SampleRate"                                      >
-                                    <ComboBoxItem Content="8000 Hz" Tag="8000" /><ComboBoxItem Content="16000 Hz" Tag="16000" />
-                                    <ComboBoxItem Content="44100 Hz" Tag="44100" /><ComboBoxItem Content="48000 Hz" Tag="48000" />
+                                <ComboBox x:ConnectionId='4' Header="Listening microphone" x:Name="MicrophoneSelector"                                       />
+                                <ComboBox x:ConnectionId='5' Header="Listening sample rate" x:Name="SampleRate"                                      >
                                 </ComboBox>
-                                <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Title="Model guidance" Message="Use the model's profiled sample rate for the fastest highlighting response." />
+                                <InfoBar x:ConnectionId='6' x:Name="ModelGuidance" IsOpen="True" IsClosable="False" Severity="Informational" Title="Model guidance" Message="Loading model profile..." />
                             </StackPanel>
                         </Border>
                         <Border Background="#1C2440" CornerRadius="10" Padding="14">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="Camera devices" FontSize="16" FontWeight="SemiBold" />
-                                <ListView x:ConnectionId='2' x:Name="Cameras" Height="90" />
-                                <TextBlock Text="The WinUI shell is ready for preview-frame migration." FontSize="12" Foreground="#9DA8C5" TextWrapping="Wrap" />
+                                <ListView x:ConnectionId='2' x:Name="Cameras" Height="90"                                   />
+                                <Button x:ConnectionId='3' Content="Refresh devices"                              HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
