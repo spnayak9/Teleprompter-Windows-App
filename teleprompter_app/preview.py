@@ -268,7 +268,10 @@ class PreviewController(QObject):
         worker.request_stop()
 
         if wait and worker.isRunning():
-            worker.wait(3000)
+            # Media Foundation ReadSample can take several seconds to return
+            # while a virtual camera is being released. Do not let FFmpeg
+            # race that release and open the same DirectShow device.
+            worker.wait(10000)
 
         if worker.isRunning():
             return

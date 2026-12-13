@@ -831,26 +831,26 @@ class TeleprompterController(QObject):
 
             # Resolve preview camera for conflict check
             preview_camera = self._resolve_preview_camera(self.settings)
+            logger.info(
+                "Camera routing: recording=%s (%s) preview=%s (%s)",
+                recording_camera.name if recording_camera else None,
+                recording_camera.device_id if recording_camera else None,
+                preview_camera.name if preview_camera else None,
+                preview_camera.device_id if preview_camera else None,
+            )
 
             # 3. Handle Preview Conflict
             recording_preview_size = None
             if mode_spec.video:
                 if self._same_camera(recording_camera, preview_camera):
-                    native_shared_preview = (
-                        self.system_profile.discovery_backend == "windows_native"
-                        and self.settings.preview_enabled_during_recording
-                        and self.settings.preview_background_mode == "camera"
+                    # A native preview and FFmpeg's DirectShow recorder cannot
+                    # safely open the same physical/virtual camera at once.
+                    # Always release the preview completely before recording;
+                    # this avoids Smart Connect returning dshow error -5
+                    # ("Could not set video options" / I/O error).
+                    self._pause_preview_for_recording(
+                        "Preview paused: Recording uses the same camera"
                     )
-                    if native_shared_preview:
-                        recording_preview_size = bounded_preview_size(
-                            self._preview_dimensions(
-                                recording_camera,
-                                self.settings.preview_resolution,
-                            )
-                        )
-                        self._handoff_preview_to_recording()
-                    else:
-                        self._pause_preview_for_recording("Preview paused: Recording uses the same camera")
                 else:
                     # If preview is enabled, ensure it's running on its own camera
                     self._update_preview_state()
