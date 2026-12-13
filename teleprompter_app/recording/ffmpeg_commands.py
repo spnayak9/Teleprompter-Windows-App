@@ -186,6 +186,21 @@ def _input_format_args(settings: AppSettings) -> list[str]:
     return ["-pixel_format", fmt]
 
 
+def _is_virtual_camera(camera: CameraProfile) -> bool:
+    """Return whether a native camera identity belongs to a virtual endpoint.
+
+    Windows exposes software cameras below ``root#camera#``.  Their DirectShow
+    pins often reject an otherwise valid ``-video_size``/``-framerate`` request
+    even though Media Foundation reports the mode.  Physical cameras continue
+    to use explicit negotiated modes.
+    """
+    identity = " ".join(
+        str(value or "")
+        for value in (camera.symbolic_link, camera.device_id, camera.name)
+    ).lower()
+    return "root#camera#" in identity or "virtual" in identity
+
+
 def camera_transform_filter(settings: AppSettings) -> str:
     """Return the FFmpeg filter matching the live-preview orientation."""
     return {
@@ -277,6 +292,7 @@ def build_video_command(
     rtbuf = "1G" if width >= 3840 else str(settings.rtbufsize)
     queue = 2048 if width >= 3840 else int(settings.thread_queue_size)
 
+    virtual_camera = _is_virtual_camera(camera)
     cmd = [
         resolve_media_tool("ffmpeg", ffmpeg_path),
         "-hide_banner",
@@ -285,9 +301,21 @@ def build_video_command(
         "-f", "dshow",
         "-rtbufsize", rtbuf,
         "-thread_queue_size", str(queue),
-        "-video_size", f"{width}x{height}",
-        "-framerate", str(effective_settings.fps),
     ]
+
+    if virtual_camera:
+        # Do not force DirectShow options for virtual cameras.  Smart Connect
+        # and similar software devices negotiate their pin format only when
+        # FFmpeg is allowed to select the default advertised mode.
+        logger.info(
+            "Virtual camera %s detected; leaving DirectShow video mode unset for negotiation",
+            camera.name,
+        )
+    else:
+        cmd.extend([
+            "-video_size", f"{width}x{height}",
+            "-framerate", str(effective_settings.fps),
+        ])
 
     # Media Foundation's subtype names do not always map to the DirectShow
     # pixel-format negotiation exposed by virtual cameras.  Let FFmpeg choose

@@ -219,6 +219,25 @@ class MediaToolTests(unittest.TestCase):
         self.assertNotIn("-pixel_format", command)
         self.assertNotIn("-vcodec", command)
 
+    def test_virtual_camera_leaves_directshow_mode_unset(self):
+        from teleprompter_app.recording import ffmpeg_commands
+        from teleprompter_app.system_profile import CameraProfile
+        from teleprompter_app.utils.config import AppSettings
+
+        camera = CameraProfile(
+            "Smart Connect Camera",
+            "Smart Connect Camera",
+            0,
+            symbolic_link=r"\\?\root#camera#0000\global",
+            capability_source="windows_media_foundation",
+        )
+        settings = AppSettings(resolution="1280x720", fps=30.0)
+        with patch.object(ffmpeg_commands, "resolve_media_tool", return_value=str(self.binary)):
+            command = ffmpeg_commands.build_video_command("ffmpeg", settings, camera, Path("test.mkv"))
+
+        self.assertNotIn("-video_size", command)
+        self.assertNotIn("-framerate", command)
+
     def test_camera_transform_is_applied_to_recording_and_live_pipe(self):
         from teleprompter_app.recording import ffmpeg_commands
         from teleprompter_app.system_profile import CameraProfile
