@@ -255,8 +255,22 @@ class TeleprompterController(QObject):
             res_key = getattr(self.settings, "preview_resolution", "360p")
             width, height = self._preview_dimensions(camera, res_key)
             if camera.capability_source == "windows_media_foundation" and camera.symbolic_link:
+                logger.info(
+                    "Starting native Windows preview: camera=%s device_id=%s size=%sx%s",
+                    camera.name,
+                    camera.device_id or camera.symbolic_link,
+                    width,
+                    height,
+                )
                 self.preview_controller.start_native(camera.symbolic_link, width, height)
             elif camera.opencv_index >= 0:
+                logger.info(
+                    "Starting legacy OpenCV preview: camera=%s index=%s size=%sx%s",
+                    camera.name,
+                    camera.opencv_index,
+                    width,
+                    height,
+                )
                 self.preview_controller.start(camera.opencv_index, width, height)
             else:
                 self._stop_preview_and_clear()
@@ -624,7 +638,20 @@ class TeleprompterController(QObject):
     def _same_camera(self, a: CameraProfile | None, b: CameraProfile | None) -> bool:
         if a is None or b is None:
             return False
-        return a.ffmpeg_name == b.ffmpeg_name or a.opencv_index == b.opencv_index
+        # Native discovery uses -1 for cameras that are not addressable through
+        # OpenCV.  Treating two ``-1`` values as equal incorrectly classified
+        # every pair of native cameras as the same device and paused the
+        # independently selected preview camera during recording.
+        for field in ("device_id", "symbolic_link"):
+            left = str(getattr(a, field, "") or "")
+            right = str(getattr(b, field, "") or "")
+            if left and right:
+                return left == right
+        if a.ffmpeg_name and b.ffmpeg_name:
+            return a.ffmpeg_name == b.ffmpeg_name
+        left_index = getattr(a, "opencv_index", -1)
+        right_index = getattr(b, "opencv_index", -1)
+        return left_index >= 0 and right_index >= 0 and left_index == right_index
 
     def _cleanup_failed_recording_paths(self, paths):
         if not paths:
