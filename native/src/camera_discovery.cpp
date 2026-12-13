@@ -48,14 +48,31 @@ std::wstring media_types_json(IMFMediaSource* source) {
         UINT32 width = 0, height = 0, rate_num = 0, rate_den = 1;
         UINT32 min_num = 0, min_den = 1, max_num = 0, max_den = 1;
         if (FAILED(type->GetGUID(MF_MT_SUBTYPE, &subtype)) ||
-            FAILED(MFGetAttributeSize(type.Get(), MF_MT_FRAME_SIZE, &width, &height)) ||
-            FAILED(MFGetAttributeRatio(type.Get(), MF_MT_FRAME_RATE, &rate_num, &rate_den))) {
+            FAILED(MFGetAttributeSize(type.Get(), MF_MT_FRAME_SIZE, &width, &height))) {
             continue;
         }
         const bool has_min = SUCCEEDED(MFGetAttributeRatio(
             type.Get(), MF_MT_FRAME_RATE_RANGE_MIN, &min_num, &min_den));
         const bool has_max = SUCCEEDED(MFGetAttributeRatio(
             type.Get(), MF_MT_FRAME_RATE_RANGE_MAX, &max_num, &max_den));
+        // Some virtual cameras (including Smart Connect-style devices) expose
+        // only a frame-rate range. Use its upper bound as the advertised mode
+        // (the normal camera capture rate) instead of dropping the capability
+        // and forcing a UI fallback. The range is still retained in the native
+        // capability object for callers that need to validate other rates.
+        const bool has_rate = SUCCEEDED(MFGetAttributeRatio(
+            type.Get(), MF_MT_FRAME_RATE, &rate_num, &rate_den));
+        if (!has_rate) {
+            if (has_max) {
+                rate_num = max_num;
+                rate_den = max_den;
+            } else if (has_min) {
+                rate_num = min_num;
+                rate_den = min_den;
+            } else {
+                continue;
+            }
+        }
 
         if (!first) out << L",";
         first = false;

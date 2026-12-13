@@ -81,7 +81,8 @@ class AppSettings:
 
     # Recorder - Video
     resolution: str = "1280x720"
-    fps: int = 30
+    # Preserve fractional camera rates such as 29.97 (30000/1001).
+    fps: float = 30.0
     pixel_format: str = "yuv420p"
     input_format_kind: str = "pixel_format"
     video_codec: str = "copy"  # Backward compatibility

@@ -81,6 +81,7 @@ class RecordingSessionController(QObject):
         self.mode_spec: RecordingModeSpec | None = None
         self._running_processes = 0
         self._stopped_emitted = False
+        self._recording_error_handled = False
 
     def start(
         self,
@@ -111,40 +112,55 @@ class RecordingSessionController(QObject):
         self.mode_spec = spec
         self._running_processes = 0
         self._stopped_emitted = False
+        self._recording_error_handled = False
 
-        if spec.video:
-            assert camera is not None
-            video_cmd = build_video_command(
-                self.ffmpeg_path,
-                settings,
-                camera,
-                paths.video_path,
-                preview_size=preview_size,
-            )
-            self.video_process = FFmpegProcessController(
-                video_cmd,
-                kind="video",
-                preview_size=preview_size,
-            )
-            self.video_process.error.connect(self._on_process_error)
-            self.video_process.stopped.connect(self._on_process_stopped)
-            self.video_process.performance_warning.connect(self.performance_warning)
-            self.video_process.frame_ready.connect(self.preview_frame_ready)
-            self._running_processes += 1
-            self.video_process.start()
+        try:
+            if spec.video:
+                assert camera is not None
+                video_cmd = build_video_command(
+                    self.ffmpeg_path,
+                    settings,
+                    camera,
+                    paths.video_path,
+                    preview_size=preview_size,
+                )
+                self.video_process = FFmpegProcessController(
+                    video_cmd,
+                    kind="video",
+                    preview_size=preview_size,
+                )
+                self.video_process.error.connect(self._on_process_error)
+                self.video_process.stopped.connect(self._on_process_stopped)
+                self.video_process.performance_warning.connect(self.performance_warning)
+                self.video_process.frame_ready.connect(self.preview_frame_ready)
+                self._running_processes += 1
+                self.video_process.start()
 
-        if spec.audio:
-            audio_cmd = build_audio_command(
-                self.ffmpeg_path,
-                settings,
-                paths.audio_path,
-            )
-            self.audio_process = FFmpegProcessController(audio_cmd, kind="audio")
-            self.audio_process.error.connect(self._on_process_error)
-            self.audio_process.stopped.connect(self._on_process_stopped)
-            self.audio_process.performance_warning.connect(self.performance_warning)
-            self._running_processes += 1
-            self.audio_process.start()
+            if spec.audio:
+                audio_cmd = build_audio_command(
+                    self.ffmpeg_path,
+                    settings,
+                    paths.audio_path,
+                )
+                self.audio_process = FFmpegProcessController(audio_cmd, kind="audio")
+                self.audio_process.error.connect(self._on_process_error)
+                self.audio_process.stopped.connect(self._on_process_stopped)
+                self.audio_process.performance_warning.connect(self.performance_warning)
+                self._running_processes += 1
+                self.audio_process.start()
+        except Exception:
+            # If a second stream cannot start (common with virtual cameras or
+            # unavailable audio endpoints), stop the already-started stream so
+            # the controller remains usable and the output is not left open.
+            logger.exception("Could not start all recording streams")
+            if self.video_process:
+                self.video_process.stop_and_wait()
+            if self.audio_process:
+                self.audio_process.stop_and_wait()
+            self.video_process = None
+            self.audio_process = None
+            self._running_processes = 0
+            raise
 
         self.started.emit(spec)
 
@@ -177,12 +193,15 @@ class RecordingSessionController(QObject):
         self.stopped.emit()
 
     def _on_process_error(self, message: str) -> None:
+        if self._recording_error_handled:
+            return
+        self._recording_error_handled = True
         logger.error("Recording process failed: %s", message)
 
         if self.video_process:
-            self.video_process.stop()
+            self.video_process.stop_and_wait()
 
         if self.audio_process:
-            self.audio_process.stop()
+            self.audio_process.stop_and_wait()
 
         self.error.emit(message)

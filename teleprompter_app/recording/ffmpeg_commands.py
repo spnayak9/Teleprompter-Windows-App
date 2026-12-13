@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -212,7 +213,60 @@ def build_video_command(
     if output_path.suffix.lower() not in VIDEO_SUFFIXES:
         raise RuntimeError(f"Invalid video output path: {output_path}")
 
-    res = settings.resolution or "1280x720"
+    effective_settings = settings
+    # Virtual cameras may advertise capabilities that differ from stale
+    # persisted DirectShow defaults. Select a discovered mode before building
+    # the command so FFmpeg receives a supported resolution and pixel format.
+    camera_modes = tuple(getattr(camera, "formats", ()) or ())
+    if camera_modes:
+        requested = str(settings.resolution or "")
+        matching = [
+            mode for mode in camera_modes
+            if mode.resolution == requested
+            and mode.format_name == settings.pixel_format
+            and mode.format_kind == settings.input_format_kind
+        ]
+        if not matching:
+            matching = [mode for mode in camera_modes if mode.resolution == requested]
+        if not matching:
+            try:
+                requested_height = int(requested.split("x", 1)[1])
+            except (ValueError, IndexError):
+                requested_height = 720
+            matching = sorted(camera_modes, key=lambda mode: abs(mode.height - requested_height))[:1]
+        if matching:
+            try:
+                requested_fps = float(settings.fps)
+            except (TypeError, ValueError):
+                requested_fps = 30.0
+            mode = min(matching, key=lambda item: abs(float(item.fps) - requested_fps))
+            if (
+                mode.resolution != requested
+                or mode.format_name != settings.pixel_format
+                or mode.format_kind != settings.input_format_kind
+                or abs(float(mode.fps) - requested_fps) > 0.01
+            ):
+                logger.warning(
+                    "Camera %s does not advertise requested mode %s @ %.3g (%s/%s); using %s @ %.3g (%s/%s)",
+                    camera.name,
+                    requested or "(unset)",
+                    requested_fps,
+                    settings.pixel_format,
+                    settings.input_format_kind,
+                    mode.resolution,
+                    mode.fps,
+                    mode.format_name,
+                    mode.format_kind,
+                )
+                effective_settings = replace(
+                    settings,
+                    resolution=mode.resolution,
+                    fps=float(mode.fps),
+                    pixel_format=mode.format_name,
+                    input_format_kind=mode.format_kind,
+                )
+
+    res = effective_settings.resolution or "1280x720"
     try:
         width_str, height_str = res.split("x", 1)
         width, height = int(width_str), int(height_str)
@@ -232,28 +286,34 @@ def build_video_command(
         "-rtbufsize", rtbuf,
         "-thread_queue_size", str(queue),
         "-video_size", f"{width}x{height}",
-        "-framerate", str(settings.fps),
+        "-framerate", str(effective_settings.fps),
     ]
 
-    cmd.extend(_input_format_args(settings))
+    # Media Foundation's subtype names do not always map to the DirectShow
+    # pixel-format negotiation exposed by virtual cameras.  Let FFmpeg choose
+    # the bridge format for native-discovered devices; forcing (for example)
+    # yuyv422 is what causes Smart Connect to fail with "Could not set video
+    # options" even though the mode is valid in Media Foundation.
+    if camera.capability_source != "windows_media_foundation":
+        cmd.extend(_input_format_args(effective_settings))
     cmd.extend([
         "-i", f"video={camera.ffmpeg_name}",
         "-map", "0:v:0",
         "-an",
     ])
 
-    transform_filter = camera_transform_filter(settings)
+    transform_filter = camera_transform_filter(effective_settings)
     if transform_filter:
         cmd.extend(["-vf", transform_filter])
 
     # Encoder args (raises RuntimeError if hardware type with no encoder)
-    cmd.extend(build_video_encoder_args(settings))
+    cmd.extend(build_video_encoder_args(effective_settings))
 
     # Sync and metadata
     # DirectShow sources can deliver repeated or irregular timestamps under
     # load. Rebuild a stable output timeline instead of preserving those gaps.
-    cmd.extend(["-r", str(settings.fps), "-fps_mode", "cfr"])
-    cmd.extend(_video_metadata_args(settings))
+    cmd.extend(["-r", str(effective_settings.fps), "-fps_mode", "cfr"])
+    cmd.extend(_video_metadata_args(effective_settings))
 
     cmd.append(str(output_path))
 

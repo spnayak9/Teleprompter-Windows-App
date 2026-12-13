@@ -10,7 +10,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget, QToolBar
 
-from teleprompter_app.system_profile import SystemProfile
+from teleprompter_app.system_profile import CameraMode, CameraProfile, SystemProfile
 from teleprompter_app.ui.main_window import MainWindow
 from teleprompter_app.ui.teleprompter_view import TeleprompterView
 from teleprompter_app.ui_main import MainToolbarControls, PreviewOverlay
@@ -96,6 +96,30 @@ class PreviewLayoutTests(unittest.TestCase):
         self.assertEqual(window.main_controls._background_color, "#123456")
         self.assertEqual(window.main_controls.camera_transform_selector.currentData(), "hflip")
         window.close()
+
+    def test_preview_resolutions_follow_discovered_camera_modes(self):
+        controls = MainToolbarControls()
+        camera = CameraProfile(
+            name="Smart Connect Camera",
+            ffmpeg_name="smart-connect",
+            opencv_index=0,
+            capability_source="windows_native",
+            formats=(
+                CameraMode(1280, 720, 29.97, "yuyv422", "pixel_format"),
+                CameraMode(640, 480, 30.0, "yuyv422", "pixel_format"),
+            ),
+        )
+
+        controls.populate_preview_cameras((camera,))
+        controls.preview_camera_selector.setCurrentIndex(
+            controls.preview_camera_selector.findData("smart-connect")
+        )
+
+        self.assertEqual(
+            [controls.preview_res_selector.itemData(i) for i in range(controls.preview_res_selector.count())],
+            ["640x480", "1280x720"],
+        )
+        controls.close()
 
     def test_closed_settings_dock_can_be_restored_from_settings_action(self):
         window = MainWindow(AppSettings(), SystemProfile())

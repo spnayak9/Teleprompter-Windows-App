@@ -1144,9 +1144,9 @@ class ConfigDialog(QDialog):
         current = self.settings
 
         try:
-            fps_val = int(float(self.fps.currentData() or 30))
+            fps_val = float(self.fps.currentData() or 30.0)
         except (ValueError, TypeError):
-            fps_val = 30
+            fps_val = 30.0
 
         fmt_data = self.pixel_format.currentData() or {}
         if isinstance(fmt_data, dict):

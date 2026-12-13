@@ -73,7 +73,6 @@ class TeleprompterController(QObject):
         # Controllers
         self.preview_controller = PreviewController()
         self.recording_session = RecordingSessionController(ffmpeg_path="ffmpeg")
-        self.recording_session.error.connect(self._on_recording_error)
         self.recording_session.stopped.connect(self._on_recording_stopped)
         
         # Hardware Managers
@@ -253,14 +252,16 @@ class TeleprompterController(QObject):
                 # No camera selected — fall back to color
                 self._stop_preview_and_clear()
                 return
-            mapping = {
-                "240p": (426, 240),
-                "360p": (640, 360),
-                "480p": (854, 480),
-                "720p": (1280, 720),
-            }
+            if camera.opencv_index < 0:
+                # Native discovery has no stable OpenCV mapping (often when a
+                # virtual camera is present). Never open index 0 accidentally.
+                self._stop_preview_and_clear()
+                self.window.set_status(
+                    f"Preview unavailable for {camera.name}: no stable preview mapping"
+                )
+                return
             res_key = getattr(self.settings, "preview_resolution", "360p")
-            width, height = mapping.get(res_key, (640, 360))
+            width, height = self._preview_dimensions(camera, res_key)
             self.preview_controller.start(camera.opencv_index, width, height)
             self.window.preview_overlay.enable_preview(True)
 
@@ -588,6 +589,31 @@ class TeleprompterController(QObject):
                     return cam
         return None
 
+    @staticmethod
+    def _preview_dimensions(camera: CameraProfile | None, requested: str) -> tuple[int, int]:
+        """Resolve preview dimensions from discovered camera media types.
+
+        Older settings stored labels such as ``360p``. Those values are
+        migrated to the closest discovered height; new settings store the
+        actual ``widthxheight`` capability value.
+        """
+        modes = [
+            (mode.width, mode.height)
+            for mode in (getattr(camera, "formats", ()) if camera else ())
+            if mode.width > 0 and mode.height > 0
+        ]
+        if not modes:
+            return (640, 360)
+        requested_text = str(requested or "")
+        for width, height in modes:
+            if requested_text == f"{width}x{height}":
+                return width, height
+        digits = "".join(ch for ch in requested_text if ch.isdigit())
+        if digits:
+            target_height = int(digits)
+            return min(modes, key=lambda size: abs(size[1] - target_height))
+        return modes[0]
+
     def _same_camera(self, a: CameraProfile | None, b: CameraProfile | None) -> bool:
         if a is None or b is None:
             return False
@@ -809,16 +835,10 @@ class TeleprompterController(QObject):
                         and self.settings.preview_background_mode == "camera"
                     )
                     if native_shared_preview:
-                        preview_sizes = {
-                            "240p": (426, 240),
-                            "360p": (640, 360),
-                            "480p": (854, 480),
-                            "720p": (1280, 720),
-                        }
                         recording_preview_size = bounded_preview_size(
-                            preview_sizes.get(
+                            self._preview_dimensions(
+                                recording_camera,
                                 self.settings.preview_resolution,
-                                (640, 360),
                             )
                         )
                         self._handoff_preview_to_recording()

@@ -222,11 +222,17 @@ class MainToolbarControls(QWidget):
         self.background_color_button.setMaximumWidth(70)
         
         self.preview_res_selector = QComboBox()
-        self.preview_res_selector.addItem("240p", "240p")
-        self.preview_res_selector.addItem("360p", "360p")
-        self.preview_res_selector.addItem("480p", "480p")
-        self.preview_res_selector.addItem("720p", "720p")
-        self.preview_res_selector.setCurrentText("360p")
+        # Populated from the selected camera's discovered media types.  The
+        # compatibility entries are used only before discovery has supplied a
+        # camera profile (for example, while the application is starting).
+        self._preview_cameras = []
+        self._preview_resolution_compatibility = (
+            ("240p", "240p"),
+            ("360p", "360p"),
+            ("480p", "480p"),
+            ("720p", "720p"),
+        )
+        self._populate_preview_resolutions()
 
         self.preview_camera_selector = QComboBox()
         self.preview_camera_selector.addItem("None (No Preview)", "__none__")
@@ -276,7 +282,7 @@ class MainToolbarControls(QWidget):
         self.background_color_button.clicked.connect(self._choose_background_color)
         self.preview_res_selector.currentTextChanged.connect(self.preview_resolution_changed.emit)
         self.preview_camera_selector.currentIndexChanged.connect(
-            lambda _idx: self.preview_camera_changed.emit(self.preview_camera_selector.currentData())
+            self._on_preview_camera_selection_changed
         )
         self.camera_transform_selector.currentIndexChanged.connect(
             lambda _idx: self.camera_transform_changed.emit(
@@ -303,11 +309,28 @@ class MainToolbarControls(QWidget):
         self, mode: str, resolution: str, camera: str, color: str, transform: str
     ) -> None:
         self._background_color = color or "#000000"
+        self._populate_preview_resolutions(camera_value=camera)
         with QSignalBlocker(self.background_selector), QSignalBlocker(self.preview_res_selector), QSignalBlocker(self.preview_camera_selector), QSignalBlocker(self.camera_transform_selector):
             mode_index = self.background_selector.findData(mode)
             self.background_selector.setCurrentIndex(mode_index if mode_index >= 0 else 1)
             res_index = self.preview_res_selector.findData(resolution)
-            self.preview_res_selector.setCurrentIndex(res_index if res_index >= 0 else 1)
+            if res_index < 0 and resolution:
+                # Migrate old persisted values such as "360p" to the closest
+                # discovered height without inventing a new camera mode.
+                digits = "".join(ch for ch in str(resolution) if ch.isdigit())
+                if digits:
+                    target_height = int(digits)
+                    candidates = []
+                    for index in range(self.preview_res_selector.count()):
+                        value = str(self.preview_res_selector.itemData(index) or "")
+                        if "x" in value:
+                            try:
+                                candidates.append((abs(int(value.split("x", 1)[1]) - target_height), index))
+                            except ValueError:
+                                pass
+                    if candidates:
+                        res_index = min(candidates)[1]
+            self.preview_res_selector.setCurrentIndex(res_index if res_index >= 0 else 0)
             camera_index = self.preview_camera_selector.findData(camera)
             self.preview_camera_selector.setCurrentIndex(camera_index if camera_index >= 0 else 0)
             transform_index = self.camera_transform_selector.findData(transform)
@@ -320,6 +343,7 @@ class MainToolbarControls(QWidget):
         self._update_background_color_button()
 
     def populate_preview_cameras(self, cameras) -> None:
+        self._preview_cameras = list(cameras or [])
         selected = self.preview_camera_selector.currentData() or "__same_as_recording__"
         with QSignalBlocker(self.preview_camera_selector):
             self.preview_camera_selector.clear()
@@ -330,6 +354,43 @@ class MainToolbarControls(QWidget):
                 if self.preview_camera_selector.itemData(index) == selected:
                     self.preview_camera_selector.setCurrentIndex(index)
                     break
+        self._populate_preview_resolutions(camera_value=selected)
+
+    def _on_preview_camera_selection_changed(self, _index: int) -> None:
+        camera_value = self.preview_camera_selector.currentData() or "__same_as_recording__"
+        self._populate_preview_resolutions(camera_value=camera_value)
+        self.preview_camera_changed.emit(camera_value)
+
+    def _populate_preview_resolutions(self, camera_value: str = "__same_as_recording__") -> None:
+        """Expose only resolutions reported by the active camera backend."""
+        profiles = self._preview_cameras
+        if camera_value not in {"__none__", "__same_as_recording__", None, ""}:
+            profiles = [camera for camera in profiles if camera.ffmpeg_name == camera_value]
+
+        discovered = sorted(
+            {
+                (mode.width, mode.height)
+                for camera in profiles
+                for mode in getattr(camera, "formats", ())
+                if mode.width > 0 and mode.height > 0
+            },
+            key=lambda size: (size[1], size[0]),
+        )
+        with QSignalBlocker(self.preview_res_selector):
+            current = self.preview_res_selector.currentData()
+            self.preview_res_selector.clear()
+            if discovered:
+                for width, height in discovered:
+                    value = f"{width}x{height}"
+                    self.preview_res_selector.addItem(value, value)
+            else:
+                # Keep startup and legacy-config behavior usable until a
+                # backend reports capabilities; discovered values replace this
+                # list as soon as a camera profile is available.
+                for label, value in self._preview_resolution_compatibility:
+                    self.preview_res_selector.addItem(label, value)
+            restored = self.preview_res_selector.findData(current)
+            self.preview_res_selector.setCurrentIndex(restored if restored >= 0 else 0)
 
     def current_preview_camera(self) -> str:
         return self.preview_camera_selector.currentData() or "__same_as_recording__"

@@ -190,6 +190,35 @@ class MediaToolTests(unittest.TestCase):
         self.assertLess(fps_mode_index, output_index)
         self.assertEqual(command[fps_mode_index:fps_mode_index + 2], ["-fps_mode", "cfr"])
 
+    def test_video_command_uses_discovered_mode_for_virtual_camera(self):
+        from teleprompter_app.recording import ffmpeg_commands
+        from teleprompter_app.system_profile import CameraMode, CameraProfile
+        from teleprompter_app.utils.config import AppSettings
+
+        settings = AppSettings(
+            resolution="1280x720",
+            fps=30.0,
+            pixel_format="yuv420p",
+            input_format_kind="pixel_format",
+            video_encoder_type="copy",
+            video_codec_mode="copy",
+        )
+        camera = CameraProfile(
+            "Smart Connect Camera",
+            "Smart Connect Camera",
+            0,
+            capability_source="windows_media_foundation",
+            formats=(CameraMode(640, 480, 29.97, "mjpeg", "vcodec"),),
+        )
+        with patch.object(ffmpeg_commands, "resolve_media_tool", return_value=str(self.binary)):
+            command = ffmpeg_commands.build_video_command("ffmpeg", settings, camera, Path("test.mkv"))
+
+        self.assertIn("-video_size", command)
+        self.assertEqual(command[command.index("-video_size") + 1], "640x480")
+        self.assertEqual(command[command.index("-framerate") + 1], "29.97")
+        self.assertNotIn("-pixel_format", command)
+        self.assertNotIn("-vcodec", command)
+
     def test_camera_transform_is_applied_to_recording_and_live_pipe(self):
         from teleprompter_app.recording import ffmpeg_commands
         from teleprompter_app.system_profile import CameraProfile

@@ -133,9 +133,6 @@ class DeviceDiscoveryTests(unittest.TestCase):
     def test_native_payload_preserves_capability_relationship(self):
         backend = WindowsNativeBackend(_FakeBindings())
         with patch(
-            "teleprompter_app.device_discovery.windows_native_backend.detect_opencv_cameras",
-            return_value=[],
-        ), patch(
             "teleprompter_app.device_discovery.windows_native_backend.MicrophoneManager.list_input_devices",
             return_value=[],
         ):

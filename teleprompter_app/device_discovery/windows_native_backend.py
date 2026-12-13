@@ -7,7 +7,6 @@ import time
 
 from native.bindings import WindowsMediaBindings
 from teleprompter_app.audio.mic_manager import MicrophoneManager
-from teleprompter_app.camera_mapper import detect_opencv_cameras
 from teleprompter_app.system_profile import AudioProfile, CameraMode, CameraProfile, SystemProfile
 
 from .base_backend import DeviceDiscoveryBackend, DeviceEventCallback
@@ -46,7 +45,7 @@ class WindowsNativeBackend(DeviceDiscoveryBackend):
             audio_shared_mix_format=True,
             audio_exclusive_validation=True,
             device_identifiers=True,
-            supplementary_sources=("OpenCV preview-index mapping",),
+            supplementary_sources=("Preview mapping is resolved independently from native identities",),
         )
 
     def initialize(self) -> None:
@@ -129,13 +128,17 @@ class WindowsNativeBackend(DeviceDiscoveryBackend):
         if not self._initialized or self._bindings is None:
             self.initialize()
         if device_kind in {None, "camera"}:
-            opencv = detect_opencv_cameras(max_indices=10)
             camera_payloads = self._bindings.enumerate_cameras()
+            # Do not probe cameras through OpenCV during native discovery.
+            # Its positional DSHOW scan activates virtual-camera consumers and
+            # can leave Smart Connect/NVIDIA drivers locked for FFmpeg. Native
+            # discovery is identity-based; preview integrations must resolve a
+            # stable mapping separately rather than guessing by list position.
             self._cameras = tuple(
                 self._camera_from_payload(
-                    payload, opencv[index].index if index < len(opencv) else -1
+                    payload, -1
                 )
-                for index, payload in enumerate(camera_payloads)
+                for payload in camera_payloads
             )
         if device_kind in {None, "microphone"}:
             portaudio = MicrophoneManager().list_input_devices()
