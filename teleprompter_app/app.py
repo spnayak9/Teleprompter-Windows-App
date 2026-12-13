@@ -670,8 +670,13 @@ class TeleprompterController(QObject):
             if self.preview_controller and self.preview_controller.is_running():
                 self._restart_preview_after_recording = True
                 self.preview_controller.stop(wait=True)
-            self.window.preview_overlay.set_preview_paused(True, message or "Preview paused")
-            self.window.preview_overlay.clear_preview_frame()
+            # Keep the last native frame visible while the recorder owns the
+            # camera. Clearing it produces a misleading black/colour preview.
+            # A second live native capture cannot safely open the same device;
+            # the stream is restarted as soon as recording releases it.
+            self.window.preview_overlay.set_preview_paused(False)
+            if message:
+                logger.info("%s; retaining the last native preview frame", message)
         except Exception:
             logger.exception("Could not pause preview before video recording")
 
