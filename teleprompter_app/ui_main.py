@@ -332,6 +332,18 @@ class MainToolbarControls(QWidget):
                         res_index = min(candidates)[1]
             self.preview_res_selector.setCurrentIndex(res_index if res_index >= 0 else 0)
             camera_index = self.preview_camera_selector.findData(camera)
+            if camera_index < 0 and camera:
+                # Accept settings written by older versions that persisted
+                # the non-unique FFmpeg display name instead of native ID.
+                for index, profile in enumerate(self._preview_cameras):
+                    if getattr(profile, "ffmpeg_name", "") == camera:
+                        camera_index = self.preview_camera_selector.findData(
+                            getattr(profile, "device_id", "")
+                            or getattr(profile, "symbolic_link", "")
+                            or profile.ffmpeg_name
+                        )
+                        if camera_index >= 0:
+                            break
             self.preview_camera_selector.setCurrentIndex(camera_index if camera_index >= 0 else 0)
             transform_index = self.camera_transform_selector.findData(transform)
             self.camera_transform_selector.setCurrentIndex(
@@ -349,9 +361,19 @@ class MainToolbarControls(QWidget):
             self.preview_camera_selector.clear()
             self.preview_camera_selector.addItem("Same as Recording", "__same_as_recording__")
             for cam in cameras:
-                self.preview_camera_selector.addItem(cam.name, cam.ffmpeg_name)
+                # FFmpeg names are not guaranteed to be unique (virtual and
+                # native backends can expose the same display name). Keep a
+                # stable native identity in the selector so preview cannot
+                # silently resolve to the recording camera.
+                identity = cam.device_id or cam.symbolic_link or cam.ffmpeg_name
+                self.preview_camera_selector.addItem(cam.name, identity)
             for index in range(self.preview_camera_selector.count()):
-                if self.preview_camera_selector.itemData(index) == selected:
+                data = self.preview_camera_selector.itemData(index)
+                if data == selected or any(
+                    data == getattr(cam, "ffmpeg_name", "")
+                    and selected == getattr(cam, "ffmpeg_name", "")
+                    for cam in cameras
+                ):
                     self.preview_camera_selector.setCurrentIndex(index)
                     break
         self._populate_preview_resolutions(camera_value=selected)
@@ -365,7 +387,14 @@ class MainToolbarControls(QWidget):
         """Expose only resolutions reported by the active camera backend."""
         profiles = self._preview_cameras
         if camera_value not in {"__none__", "__same_as_recording__", None, ""}:
-            profiles = [camera for camera in profiles if camera.ffmpeg_name == camera_value]
+            profiles = [
+                camera for camera in profiles
+                if camera_value in {
+                    getattr(camera, "device_id", ""),
+                    getattr(camera, "symbolic_link", ""),
+                    getattr(camera, "ffmpeg_name", ""),
+                }
+            ]
 
         discovered = sorted(
             {

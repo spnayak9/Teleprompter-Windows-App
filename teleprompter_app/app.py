@@ -560,12 +560,9 @@ class TeleprompterController(QObject):
     def _resolve_recording_camera(self, settings: AppSettings):
         selected = (settings.recording_video_device or settings.video_device or "").strip()
         if selected:
-            camera = self.system_profile.camera_by_ffmpeg_name(selected)
+            camera = self._find_camera(selected)
             if camera:
                 return camera
-            for cam in self.system_profile.cameras:
-                if cam.name == selected or cam.ffmpeg_name == selected:
-                    return cam
 
         if len(self.system_profile.cameras) == 1:
             return self.system_profile.cameras[0]
@@ -582,12 +579,21 @@ class TeleprompterController(QObject):
             selected = (settings.recording_video_device or settings.video_device or "").strip()
 
         if selected:
-            camera = self.system_profile.camera_by_ffmpeg_name(selected)
+            camera = self._find_camera(selected)
             if camera:
                 return camera
-            for cam in self.system_profile.cameras:
-                if cam.name == selected or cam.ffmpeg_name == selected:
-                    return cam
+        return None
+
+    def _find_camera(self, selection: str) -> CameraProfile | None:
+        """Resolve a camera by stable native identity with legacy fallbacks."""
+        for camera in self.system_profile.cameras:
+            if selection in {
+                getattr(camera, "device_id", ""),
+                getattr(camera, "symbolic_link", ""),
+                getattr(camera, "ffmpeg_name", ""),
+                getattr(camera, "name", ""),
+            }:
+                return camera
         return None
 
     @staticmethod

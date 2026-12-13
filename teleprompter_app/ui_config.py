@@ -794,8 +794,9 @@ class ConfigDialog(QDialog):
         self.preview_camera.addItem("Same as Recording Camera", "__same_as_recording__")
         for cam in self.system_profile.cameras:
             label = cam.name if cam.available else f"{cam.name} (unavailable)"
-            self.recording_camera.addItem(label, cam.ffmpeg_name)
-            self.preview_camera.addItem(label, cam.ffmpeg_name)
+            identity = cam.device_id or cam.symbolic_link or cam.ffmpeg_name
+            self.recording_camera.addItem(label, identity)
+            self.preview_camera.addItem(label, identity)
             if not cam.available:
                 self.recording_camera.model().item(self.recording_camera.count() - 1).setEnabled(False)
                 self.preview_camera.model().item(self.preview_camera.count() - 1).setEnabled(False)
@@ -871,10 +872,18 @@ class ConfigDialog(QDialog):
         self._on_preset_changed()
 
     def _selected_camera(self) -> CameraProfile | None:
-        ffmpeg_name = self.recording_camera.currentData()
-        if not ffmpeg_name:
+        selection = self.recording_camera.currentData()
+        if not selection:
             return None
-        return self.system_profile.camera_by_ffmpeg_name(ffmpeg_name)
+        for camera in self.system_profile.cameras:
+            if selection in {
+                camera.device_id,
+                camera.symbolic_link,
+                camera.ffmpeg_name,
+                camera.name,
+            }:
+                return camera
+        return None
 
     def _on_camera_changed(self) -> None:
         cam = self._selected_camera()
@@ -1044,6 +1053,15 @@ class ConfigDialog(QDialog):
 
         self._set_combo_by_data(self.recording_camera, rec_cam)
         self._set_combo_by_data(self.preview_camera, pre_cam)
+        # Migrate persisted FFmpeg names to the stable identity used by the
+        # current device lists (important when two cameras share a name).
+        for combo, saved in ((self.recording_camera, rec_cam), (self.preview_camera, pre_cam)):
+            if combo.currentData() != saved and saved:
+                for camera in self.system_profile.cameras:
+                    if camera.ffmpeg_name == saved:
+                        identity = camera.device_id or camera.symbolic_link or camera.ffmpeg_name
+                        self._set_combo_by_data(combo, identity)
+                        break
         self._set_combo_by_data(self.preview_background_mode, getattr(self.settings, "preview_background_mode", "color"))
         self._on_preview_background_changed()
         self._on_camera_changed()
