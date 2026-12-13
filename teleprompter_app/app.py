@@ -252,17 +252,18 @@ class TeleprompterController(QObject):
                 # No camera selected — fall back to color
                 self._stop_preview_and_clear()
                 return
-            if camera.opencv_index < 0:
-                # Native discovery has no stable OpenCV mapping (often when a
-                # virtual camera is present). Never open index 0 accidentally.
-                self._stop_preview_and_clear()
-                self.window.set_status(
-                    f"Preview unavailable for {camera.name}: no stable preview mapping"
-                )
-                return
             res_key = getattr(self.settings, "preview_resolution", "360p")
             width, height = self._preview_dimensions(camera, res_key)
-            self.preview_controller.start(camera.opencv_index, width, height)
+            if camera.capability_source == "windows_media_foundation" and camera.symbolic_link:
+                self.preview_controller.start_native(camera.symbolic_link, width, height)
+            elif camera.opencv_index >= 0:
+                self.preview_controller.start(camera.opencv_index, width, height)
+            else:
+                self._stop_preview_and_clear()
+                self.window.set_status(
+                    f"Preview unavailable for {camera.name}: no native capture identity"
+                )
+                return
             self.window.preview_overlay.enable_preview(True)
 
     def _stop_preview_and_clear(self) -> None:

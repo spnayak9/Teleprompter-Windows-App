@@ -103,6 +103,34 @@ int WM_CALL wm_enumerate_audio_json(wchar_t** json) noexcept {
     });
 }
 
+int WM_CALL wm_start_camera_capture(
+    const wchar_t* symbolic_link, std::uint32_t width, std::uint32_t height) noexcept {
+    return guarded(L"Camera capture start", [symbolic_link, width, height] {
+        const int code = wm::start_camera_capture(symbolic_link, width, height);
+        if (code != 0) {
+            wm::set_last_error(
+                std::wstring(L"Camera capture start returned HRESULT ") +
+                std::to_wstring(static_cast<std::uint32_t>(code)));
+        }
+        return code;
+    });
+}
+
+int WM_CALL wm_read_camera_frame(
+    std::uint8_t* buffer,
+    std::uint32_t capacity,
+    std::uint32_t* bytes_written,
+    std::uint32_t* width,
+    std::uint32_t* height) noexcept {
+    return guarded(L"Camera frame read", [=] {
+        return wm::read_camera_frame(buffer, capacity, bytes_written, width, height);
+    });
+}
+
+void WM_CALL wm_stop_camera_capture() noexcept {
+    wm::stop_camera_capture();
+}
+
 void WM_CALL wm_free_string(wchar_t* value) noexcept {
     CoTaskMemFree(value);
 }

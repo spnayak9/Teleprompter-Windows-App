@@ -4,8 +4,11 @@ import logging
 import time
 
 import cv2
+import ctypes
 from PySide6.QtCore import QObject, QThread, Signal
 from PySide6.QtGui import QImage
+
+from native.bindings import WindowsMediaBindings
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +109,68 @@ class PreviewWorker(QThread):
         self._running = False
 
 
+class NativePreviewWorker(QThread):
+    """Media Foundation preview worker for Windows-native camera profiles."""
+
+    frame_ready = Signal(QImage)
+    fps_ready = Signal(float)
+    error = Signal(str)
+
+    def __init__(self, symbolic_link: str, width: int, height: int):
+        super().__init__()
+        self.symbolic_link = symbolic_link
+        self.width = width
+        self.height = height
+        self._stop_requested = False
+
+    def run(self) -> None:
+        bindings = None
+        started_at = time.monotonic()
+        frames = 0
+        try:
+            bindings = WindowsMediaBindings()
+            bindings.initialize()
+            bindings.start_camera_capture(self.symbolic_link, self.width, self.height)
+            # The source reader may negotiate a larger native mode than the
+            # requested preview size; the UI scales the returned frame.
+            buffer = (ctypes.c_uint8 * (3840 * 2160 * 4))()
+            while not self._stop_requested:
+                written, width, height = bindings.read_camera_frame(buffer)
+                if written <= 0:
+                    time.sleep(0.005)
+                    continue
+                # Media Foundation returns a 32-bit BGRA buffer.  On Windows,
+                # Qt's RGB32 format has the same little-endian byte layout
+                # (B, G, R, X), while Format_BGRX8888 is not available in all
+                # supported PySide6 builds.  RGB32 also treats the unused
+                # fourth byte as opaque, avoiding transparent preview frames.
+                # Keep the four-byte stride intact rather than using BGR888,
+                # which would corrupt each row.
+                image = QImage(
+                    buffer, width, height, width * 4, QImage.Format.Format_RGB32
+                ).copy()
+                self.frame_ready.emit(image)
+                frames += 1
+                elapsed = time.monotonic() - started_at
+                if elapsed >= 1.0:
+                    self.fps_ready.emit(frames / elapsed)
+                    frames = 0
+                    started_at = time.monotonic()
+        except Exception as exc:
+            if not self._stop_requested:
+                logger.exception("Native Media Foundation preview failed")
+                self.error.emit(str(exc))
+        finally:
+            if bindings is not None:
+                try:
+                    bindings.stop_camera_capture()
+                except Exception:
+                    logger.debug("Native camera capture shutdown failed", exc_info=True)
+
+    def request_stop(self) -> None:
+        self._stop_requested = True
+
+
 class PreviewController(QObject):
     frame_ready = Signal(QImage)
     fps_ready = Signal(float)
@@ -114,8 +179,8 @@ class PreviewController(QObject):
     def __init__(self) -> None:
         super().__init__()
         self._worker: PreviewWorker | None = None
-        self._worker_config: tuple[int, int | None, int | None] | None = None
-        self._pending_start: tuple[int, int | None, int | None] | None = None
+        self._worker_config: tuple[str, str, int, int] | None = None
+        self._pending_start: tuple[str, str, int, int] | None = None
         self._accept_frames = False
         # A DirectShow read can remain blocked briefly after request_stop().
         # Keep ownership until QThread has actually emitted finished.
@@ -144,12 +209,27 @@ class PreviewController(QObject):
         self._pending_start = None
         self._start_worker(requested)
 
-    def _start_worker(
-        self, config: tuple[int, int | None, int | None]
-    ) -> None:
-        camera_index, width, height = config
+    def start_native(self, symbolic_link: str, width: int, height: int) -> None:
+        requested = ("native", symbolic_link, width, height)
+        if self._worker is not None and self._worker.isRunning():
+            if self._worker_config == requested and self._pending_start is None and self._accept_frames:
+                return
+            self._pending_start = requested
+            self._accept_frames = False
+            self._worker.request_stop()
+            return
+        self._pending_start = None
+        self._start_worker(requested)
 
-        worker = PreviewWorker(camera_index, width, height)
+    def _start_worker(
+        self, config: tuple
+    ) -> None:
+        if config[0] == "native":
+            _, symbolic_link, width, height = config
+            worker = NativePreviewWorker(symbolic_link, width, height)
+        else:
+            camera_index, width, height = config
+            worker = PreviewWorker(camera_index, width, height)
         worker.frame_ready.connect(
             lambda image, current=worker: self._forward_frame(current, image)
         )

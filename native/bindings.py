@@ -79,6 +79,16 @@ class WindowsMediaBindings:
         self._dll.wm_enumerate_cameras_json.restype = ctypes.c_int
         self._dll.wm_enumerate_audio_json.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
         self._dll.wm_enumerate_audio_json.restype = ctypes.c_int
+        self._dll.wm_start_camera_capture.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32]
+        self._dll.wm_start_camera_capture.restype = ctypes.c_int
+        self._dll.wm_read_camera_frame.argtypes = [
+            ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32,
+            ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_uint32),
+        ]
+        self._dll.wm_read_camera_frame.restype = ctypes.c_int
+        self._dll.wm_stop_camera_capture.argtypes = []
+        self._dll.wm_stop_camera_capture.restype = None
         self._dll.wm_free_string.argtypes = [ctypes.c_void_p]
         self._dll.wm_free_string.restype = None
         self._dll.wm_get_last_error.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32]
@@ -128,6 +138,29 @@ class WindowsMediaBindings:
 
     def enumerate_audio(self) -> list[dict[str, Any]]:
         return self._json_call(self._dll.wm_enumerate_audio_json, "Audio enumeration")
+
+    def start_camera_capture(self, symbolic_link: str, width: int, height: int) -> None:
+        code = self._dll.wm_start_camera_capture(symbolic_link, width, height)
+        if code != 0:
+            raise self._error("Camera capture start", code)
+
+    def read_camera_frame(self, buffer: Any) -> tuple[int, int, int]:
+        bytes_written = ctypes.c_uint32()
+        width = ctypes.c_uint32()
+        height = ctypes.c_uint32()
+        code = self._dll.wm_read_camera_frame(
+            buffer, len(buffer), ctypes.byref(bytes_written), ctypes.byref(width), ctypes.byref(height)
+        )
+        # MF_SOURCE_READER can legitimately return S_FALSE while waiting for
+        # the first sample or when a stream tick carries no sample.
+        if code == 1:
+            return 0, 0, 0
+        if code != 0:
+            raise self._error("Camera frame read", code)
+        return bytes_written.value, width.value, height.value
+
+    def stop_camera_capture(self) -> None:
+        self._dll.wm_stop_camera_capture()
 
     def start_monitoring(self, callback: Callable[[str, str, str], None]) -> None:
         def dispatch(kind, action, device_id, _context):  # noqa: ANN001

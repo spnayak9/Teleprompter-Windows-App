@@ -26,6 +26,10 @@ std::wstring video_subtype_name(const GUID& subtype);
 std::wstring ratio_json(UINT32 numerator, UINT32 denominator);
 std::wstring enumerate_cameras_json();
 std::wstring enumerate_audio_json();
+int start_camera_capture(const wchar_t* symbolic_link, UINT32 width, UINT32 height);
+int read_camera_frame(std::uint8_t* buffer, UINT32 capacity, UINT32* bytes_written,
+                      UINT32* width, UINT32* height);
+void stop_camera_capture() noexcept;
 
 void set_last_error(const std::wstring& message) noexcept;
 std::wstring last_error() noexcept;
