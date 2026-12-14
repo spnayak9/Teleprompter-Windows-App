@@ -105,6 +105,7 @@ class TeleprompterController(QObject):
         self._is_recording = False
         self._preview_restart_pending = False
         self._preview_initialized = False
+        self._preview_retry_count = 0
         
         # Highlighter clock for deterministic progression during recording
         self.highlighter_timer = QTimer(self)
@@ -145,7 +146,7 @@ class TeleprompterController(QObject):
         self.window.profile_updated.connect(self._on_profile_updated)
         
         # Preview -> UI
-        self.preview_controller.frame_ready.connect(self.window.preview_overlay.set_frame)
+        self.preview_controller.frame_ready.connect(self._on_preview_frame)
         self.preview_controller.fps_ready.connect(self.window.preview_overlay.set_fps)
         self.preview_controller.error.connect(self._on_preview_error)
         
@@ -254,6 +255,10 @@ class TeleprompterController(QObject):
                 return
             res_key = getattr(self.settings, "preview_resolution", "360p")
             width, height = self._preview_dimensions(camera, res_key)
+            # Do not expose the configured solid-colour background while a
+            # legacy capture device is warming up.  A camera preview should
+            # never start as a misleading grey screen.
+            self.window.preview_overlay.set_background_color("#000000")
             if camera.capability_source == "windows_media_foundation" and camera.symbolic_link:
                 logger.info(
                     "Starting native Windows preview: camera=%s device_id=%s size=%sx%s",
@@ -875,16 +880,18 @@ class TeleprompterController(QObject):
             recording_preview_size = None
             if mode_spec.video:
                 if self._same_camera(recording_camera, preview_camera):
-                    # One camera cannot be opened by both Media Foundation and
-                    # DirectShow. For Windows-native profiles, hand the camera
-                    # to the single recording stream and mirror its raw frame
-                    # output to the viewfinder instead of freezing it.
-                    native_shared_preview = (
-                        self.system_profile.discovery_backend == "windows_native"
-                        and getattr(self.settings, "preview_enabled_during_recording", True)
+                    # One camera cannot be opened by both the recorder and the
+                    # legacy preview worker.  Hand the camera to the single
+                    # recording stream and mirror its raw frame output to the
+                    # viewfinder.  This is important for FFmpeg/DirectShow
+                    # legacy profiles as well as Media Foundation profiles:
+                    # stopping the preview worker and retaining its last frame
+                    # makes the viewfinder appear frozen for the whole capture.
+                    shared_preview = (
+                        getattr(self.settings, "preview_enabled_during_recording", True)
                         and self.settings.preview_background_mode == "camera"
                     )
-                    if native_shared_preview:
+                    if shared_preview:
                         recording_preview_size = bounded_preview_size(
                             self._preview_dimensions(
                                 recording_camera,
@@ -1118,6 +1125,23 @@ class TeleprompterController(QObject):
     def _on_preview_error(self, message: str):
         logger.error(f"Preview Error: {message}")
         self.window.set_status(f"Preview Error: {message}")
+        # DirectShow devices (especially virtual cameras) can briefly reject
+        # the first open while FFmpeg discovery releases its handle. Retry a
+        # few times instead of leaving the viewfinder on a blank background.
+        if (
+            getattr(self.settings, "preview_background_mode", "color") == "camera"
+            and not self.preview_controller.is_running()
+            and self._preview_retry_count < 3
+        ):
+            self._preview_retry_count += 1
+            QTimer.singleShot(500, self._update_preview_state)
+        else:
+            self._preview_retry_count = 0
+
+    def _on_preview_frame(self, image):
+        """Forward frames and mark the legacy camera as successfully opened."""
+        self._preview_retry_count = 0
+        self.window.preview_overlay.set_frame(image)
 
     def _on_performance_warning(self, message: str):
         now = time.time()
