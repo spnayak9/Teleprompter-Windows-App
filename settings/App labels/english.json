@@ -1,5 +1,6 @@
 {
   "application_title": "AI Teleprompter with Real-Time Speech Highlighting",
+  "settings": "Settings",
   "view_settings": "View Settings",
   "open_script": "Open Script",
   "edit_script": "Edit Script / Paste",
@@ -38,5 +39,15 @@
   "recognition_preset": "Recognition Preset", "language": "Language", "model_size": "Model Size",
   "filter_words": "Filter Words", "audio_chunk_size": "Audio Chunk Size", "instant_match": "Instant Match (No Debounce)",
   "search_beam": "Search Beam (Speed/Acc)", "max_active_states": "Max Active States", "match_stability": "Match Stability (Words)",
-  "lookahead_depth": "Lookahead Depth", "navigation_shortcuts": "Navigation Shortcuts", "refresh": "Refresh"
+  "lookahead_depth": "Lookahead Depth", "navigation_shortcuts": "Navigation Shortcuts", "refresh": "Refresh",
+  "preview_paused": "Preview paused during video recording", "color_picker": "Color…",
+  "script_editor": "Script Editor", "script_prompt": "Paste or type your script below:",
+  "undo": "Undo", "redo": "Redo", "remove_special": "Remove Special Characters",
+  "remove_lines": "Remove Line Breaks", "lowercase": "Lowercase", "apply_script": "Apply Script",
+  "clear": "Clear", "close": "Close", "default_app_language": "Default app language",
+  "default_discovery_mode": "Default discovery mode", "launch_behavior": "Launch behavior",
+  "model_profile_not_loaded": "Model profile: not loaded", "device_discovery_engine": "Device Discovery Engine",
+  "output_preset": "Output Preset", "capture_source": "Capture Source", "video_encoding": "Video Encoding",
+  "reading_speed": "Reading Speed", "next_word": "Next Word", "previous_word": "Previous Word",
+  "next_phrase": "Next Phrase", "previous_phrase": "Previous Phrase", "save": "Save", "cancel": "Cancel"
 }

@@ -27,4 +27,13 @@
   "audio_chunk_size": "ऑडियो चंक आकार", "instant_match": "तुरंत मिलान", "search_beam": "खोज बीम",
   "max_active_states": "अधिकतम सक्रिय स्थिति", "match_stability": "मिलान स्थिरता", "lookahead_depth": "लुकअहेड गहराई",
   "navigation_shortcuts": "नेविगेशन शॉर्टकट"
+  ,"settings": "सेटिंग्स", "preview_paused": "वीडियो रिकॉर्डिंग के दौरान पूर्वावलोकन रुका हुआ है", "color_picker": "रंग…",
+  "script_editor": "स्क्रिप्ट संपादक", "script_prompt": "नीचे स्क्रिप्ट लिखें या पेस्ट करें:",
+  "undo": "पूर्ववत", "redo": "दोबारा करें", "remove_special": "विशेष अक्षर हटाएँ", "remove_lines": "लाइन ब्रेक हटाएँ",
+  "lowercase": "छोटे अक्षर", "apply_script": "स्क्रिप्ट लागू करें", "clear": "साफ़ करें", "close": "बंद करें",
+  "default_app_language": "डिफ़ॉल्ट ऐप भाषा", "default_discovery_mode": "डिफ़ॉल्ट डिवाइस खोज मोड", "launch_behavior": "लॉन्च व्यवहार",
+  "model_profile_not_loaded": "मॉडल प्रोफ़ाइल: लोड नहीं हुई", "device_discovery_engine": "डिवाइस खोज इंजन",
+  "output_preset": "आउटपुट प्रीसेट", "capture_source": "कैप्चर स्रोत", "video_encoding": "वीडियो एन्कोडिंग",
+  "reading_speed": "पढ़ने की गति", "next_word": "अगला शब्द", "previous_word": "पिछला शब्द",
+  "next_phrase": "अगला वाक्यांश", "previous_phrase": "पिछला वाक्यांश", "save": "सहेजें", "cancel": "रद्द करें"
 }

@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QTextCursor
+from teleprompter_app.utils.app_resources import load_labels
 
 class ScriptEditorDialog(QDialog):
     """Simple editor for pasting or typing scripts directly."""
@@ -12,12 +13,13 @@ class ScriptEditorDialog(QDialog):
 
     def __init__(self, current_text: str = "", parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Script Editor")
+        self.labels = load_labels()
+        self.setWindowTitle(self.labels.get("script_editor", "Script Editor"))
         self.setMinimumSize(600, 400)
         
         layout = QVBoxLayout(self)
         
-        layout.addWidget(QLabel("Paste or type your script below:"))
+        layout.addWidget(QLabel(self.labels.get("script_prompt", "Paste or type your script below:")))
         
         self.editor = QTextEdit()
         self.editor.setPlainText(current_text)
@@ -25,11 +27,11 @@ class ScriptEditorDialog(QDialog):
         layout.addWidget(self.editor)
 
         edit_layout = QHBoxLayout()
-        self.undo_btn = QPushButton("Undo")
-        self.redo_btn = QPushButton("Redo")
-        self.remove_special_btn = QPushButton("Remove Special Characters")
-        self.remove_lines_btn = QPushButton("Remove Line Breaks")
-        self.lowercase_btn = QPushButton("Lowercase")
+        self.undo_btn = QPushButton(self.labels.get("undo", "Undo"))
+        self.redo_btn = QPushButton(self.labels.get("redo", "Redo"))
+        self.remove_special_btn = QPushButton(self.labels.get("remove_special", "Remove Special Characters"))
+        self.remove_lines_btn = QPushButton(self.labels.get("remove_lines", "Remove Line Breaks"))
+        self.lowercase_btn = QPushButton(self.labels.get("lowercase", "Lowercase"))
 
         self.undo_btn.clicked.connect(self.editor.undo)
         self.redo_btn.clicked.connect(self.editor.redo)
@@ -50,13 +52,13 @@ class ScriptEditorDialog(QDialog):
         layout.addLayout(edit_layout)
         
         btn_layout = QHBoxLayout()
-        self.apply_btn = QPushButton("Apply Script")
+        self.apply_btn = QPushButton(self.labels.get("apply_script", "Apply Script"))
         self.apply_btn.clicked.connect(self._on_apply)
         
-        self.clear_btn = QPushButton("Clear")
+        self.clear_btn = QPushButton(self.labels.get("clear", "Clear"))
         self.clear_btn.clicked.connect(self.editor.clear)
         
-        self.close_btn = QPushButton("Close")
+        self.close_btn = QPushButton(self.labels.get("close", "Close"))
         self.close_btn.clicked.connect(self.close)
         
         btn_layout.addWidget(self.clear_btn)

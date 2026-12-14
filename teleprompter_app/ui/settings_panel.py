@@ -110,9 +110,9 @@ class SettingsPanel(QWidget):
         self.text_color_button = QPushButton()
         self.text_color_button.setToolTip("Choose text color")
 
-        self.bold = QCheckBox("Bold")
-        self.italic = QCheckBox("Italic")
-        self.underline = QCheckBox("Underline")
+        self.bold = QCheckBox(self.labels.get("bold", "Bold"))
+        self.italic = QCheckBox(self.labels.get("italic", "Italic"))
+        self.underline = QCheckBox(self.labels.get("underline", "Underline"))
 
         style_row = QHBoxLayout()
         style_row.addWidget(self.bold)
@@ -150,7 +150,7 @@ class SettingsPanel(QWidget):
         audio_form = QFormLayout(audio_group)
         self.microphone = QComboBox()
         self.speech_sample_rate = QComboBox()
-        self.model_profile = QLabel("Model profile: not loaded")
+        self.model_profile = QLabel(self.labels.get("model_profile_not_loaded", "Model profile: not loaded"))
         self.model_profile.setWordWrap(True)
         self.model_profile.setStyleSheet("color: #555; font-size: 11px;")
         self.refresh_mics = QPushButton(self.labels.get("refresh", "Refresh"))
@@ -172,7 +172,7 @@ class SettingsPanel(QWidget):
 
         audio_form.addRow(self.labels.get("listening_microphone", "Listening microphone"), mic_row)
         audio_form.addRow(self.labels.get("listening_sample_rate", "Listening sample rate"), self.speech_sample_rate)
-        audio_form.addRow("ⓘ Model guidance", self.model_profile)
+        audio_form.addRow(self.labels.get("model_guidance", "ⓘ Model guidance"), self.model_profile)
         audio_form.addRow(self.labels.get("vosk_preset", "Vosk preset"), self.model_preset)
         audio_form.addRow(self.labels.get("vosk_model_path", "Vosk model path"), model_row)
 
@@ -182,7 +182,7 @@ class SettingsPanel(QWidget):
         self.recording_dir = QLineEdit()
         self.recording_dir.setReadOnly(True)
         self.recording_dir.setPlaceholderText("Choose project folder before recording")
-        self.select_recording_dir = QPushButton("Select")
+        self.select_recording_dir = QPushButton(self.labels.get("select", "Select"))
         recording_dir_row = QHBoxLayout()
         recording_dir_row.addWidget(self.recording_dir, 1)
         recording_dir_row.addWidget(self.select_recording_dir)

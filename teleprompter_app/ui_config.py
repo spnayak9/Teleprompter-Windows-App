@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from teleprompter_app.utils.config import ConfigManager, AppSettings, SubtitleTimingMode
 from teleprompter_app.system_profile import CameraProfile, SystemProfile, EncoderState
+from teleprompter_app.utils.app_resources import load_labels
 
 logger = logging.getLogger(__name__)
 
@@ -250,11 +251,11 @@ class ConfigDialog(QDialog):
         parent=None,
     ) -> None:
         super().__init__(parent)
-
-        self.setWindowTitle("Recording Configuration")
         self.system_profile = system_profile
         self.manager = ConfigManager(config_path)
         self.settings = self.manager.load()
+        self.labels = load_labels(getattr(self.settings, "app_language", "en"))
+        self.setWindowTitle(self.labels.get("recording_configuration", "Recording Configuration"))
         self._loading_settings = True
         self._applying_subtitle_preset = False
         self._build_ui()
@@ -271,18 +272,18 @@ class ConfigDialog(QDialog):
         self.output_tab = QWidget()
         self.subtitle_tab = QWidget()
 
-        self.device_scroll = self._add_scrollable_tab(self.device_tab, "Device")
-        self.video_scroll = self._add_scrollable_tab(self.video_tab, "Video")
-        self.output_scroll = self._add_scrollable_tab(self.output_tab, "Output")
-        self.subtitle_scroll = self._add_scrollable_tab(self.subtitle_tab, "Subtitles")
+        self.device_scroll = self._add_scrollable_tab(self.device_tab, self.labels.get("device", "Device"))
+        self.video_scroll = self._add_scrollable_tab(self.video_tab, self.labels.get("video", "Video"))
+        self.output_scroll = self._add_scrollable_tab(self.output_tab, self.labels.get("output", "Output"))
+        self.subtitle_scroll = self._add_scrollable_tab(self.subtitle_tab, self.labels.get("subtitles", "Subtitles"))
 
         self._build_device_tab()
         self._build_video_tab()
         self._build_output_tab()
         self._build_subtitle_tab()
 
-        self.save_btn = QPushButton("Save")
-        self.cancel_btn = QPushButton("Cancel")
+        self.save_btn = QPushButton(self.labels.get("save", "Save"))
+        self.cancel_btn = QPushButton(self.labels.get("cancel", "Cancel"))
 
         self.save_btn.clicked.connect(self._save)
         self.cancel_btn.clicked.connect(self.reject)
@@ -320,7 +321,7 @@ class ConfigDialog(QDialog):
             "Features: " + ", ".join(self.system_profile.backend_capabilities)
             if self.system_profile.backend_capabilities else "No backend-specific features reported"
         )
-        form.addRow("Device Discovery Engine", backend)
+        form.addRow(self.labels.get("device_discovery_engine", "Device Discovery Engine"), backend)
 
         self.recording_camera = QComboBox()
         
@@ -333,11 +334,11 @@ class ConfigDialog(QDialog):
         self.audio_device = QComboBox()
         self.highlight_mic = QComboBox()
 
-        form.addRow("Recording Camera", self.recording_camera)
-        form.addRow("Preview Background", self.preview_background_mode)
-        form.addRow("Preview Camera", self.preview_camera)
-        form.addRow("Recording Microphone", self.audio_device)
-        form.addRow("Highlight Microphone", self.highlight_mic)
+        form.addRow(self.labels.get("recording_camera", "Recording Camera"), self.recording_camera)
+        form.addRow(self.labels.get("preview_background", "Preview Background"), self.preview_background_mode)
+        form.addRow(self.labels.get("preview_camera", "Preview Camera"), self.preview_camera)
+        form.addRow(self.labels.get("recording_microphone", "Recording Microphone"), self.audio_device)
+        form.addRow(self.labels.get("highlight_microphone", "Highlight Microphone"), self.highlight_mic)
 
         self.recording_camera.currentIndexChanged.connect(self._on_camera_changed)
         self.preview_background_mode.currentIndexChanged.connect(self._on_preview_background_changed)
@@ -352,7 +353,7 @@ class ConfigDialog(QDialog):
         main_layout = QVBoxLayout(self.video_tab)
 
         # --- Output Preset ---
-        preset_group = QGroupBox("Output Preset")
+        preset_group = QGroupBox(self.labels.get("output_preset", "Output Preset"))
         preset_form = QFormLayout(preset_group)
         self.preset_combo = QComboBox()
         for key, info in PRESETS.items():
@@ -360,23 +361,23 @@ class ConfigDialog(QDialog):
         self.preset_desc = QLabel()
         self.preset_desc.setWordWrap(True)
         self.preset_desc.setStyleSheet("color: #666; font-size: 11px;")
-        preset_form.addRow("Preset", self.preset_combo)
+        preset_form.addRow(self.labels.get("preset", "Preset"), self.preset_combo)
         preset_form.addRow(self.preset_desc)
         main_layout.addWidget(preset_group)
 
         # --- Capture settings ---
-        capture_group = QGroupBox("Capture Source")
+        capture_group = QGroupBox(self.labels.get("capture_source", "Capture Source"))
         capture_form = QFormLayout(capture_group)
         self.resolution = QComboBox()
         self.fps = QComboBox()
         self.pixel_format = QComboBox()
-        capture_form.addRow("Pixel format", self.pixel_format)
-        capture_form.addRow("Resolution", self.resolution)
-        capture_form.addRow("Advertised FPS", self.fps)
+        capture_form.addRow(self.labels.get("pixel_format", "Pixel format"), self.pixel_format)
+        capture_form.addRow(self.labels.get("resolution", "Resolution"), self.resolution)
+        capture_form.addRow(self.labels.get("advertised_fps", "Advertised FPS"), self.fps)
         main_layout.addWidget(capture_group)
 
         # --- Encoding Settings ---
-        encoding_group = QGroupBox("Video Encoding")
+        encoding_group = QGroupBox(self.labels.get("video_encoding", "Video Encoding"))
         self.encoding_form = QFormLayout(encoding_group)
 
         self.encoder_type = QComboBox()
@@ -398,10 +399,10 @@ class ConfigDialog(QDialog):
         self.quality_preset.addItem("Visually Lossless", "visually_lossless")
         self.quality_preset.addItem("Maximum Performance (Fast)", "fast")
 
-        self.encoding_form.addRow("Encoding Mode", self.encoder_type)
-        self.encoding_form.addRow("Software Codec", self.software_codec)
-        self.encoding_form.addRow("Hardware Codec", self.hardware_codec)
-        self.encoding_form.addRow("Quality Preset", self.quality_preset)
+        self.encoding_form.addRow(self.labels.get("encoding_mode", "Encoding Mode"), self.encoder_type)
+        self.encoding_form.addRow(self.labels.get("software_codec", "Software Codec"), self.software_codec)
+        self.encoding_form.addRow(self.labels.get("hardware_codec", "Hardware Codec"), self.hardware_codec)
+        self.encoding_form.addRow(self.labels.get("quality_preset", "Quality Preset"), self.quality_preset)
 
         self.help_label = QLabel()
         self.help_label.setWordWrap(True)
@@ -485,7 +486,7 @@ class ConfigDialog(QDialog):
 
         self.container = QComboBox()
         self.output_dir = QLineEdit()
-        browse = QPushButton("Browse")
+        browse = QPushButton(self.labels.get("browse", "Browse"))
         browse.clicked.connect(self._choose_output_dir)
 
         self.recording_sample_rate = QComboBox()
@@ -510,13 +511,13 @@ class ConfigDialog(QDialog):
         self.recording_sample_rate.currentIndexChanged.connect(self._on_recording_rate_changed)
         self.recording_bit_depth.currentIndexChanged.connect(self._on_recording_bit_depth_changed)
 
-        form.addRow("Container", self.container)
-        form.addRow("Output directory", self.output_dir)
+        form.addRow(self.labels.get("container", "Container"), self.container)
+        form.addRow(self.labels.get("output_directory", "Output directory"), self.output_dir)
         form.addRow("", browse)
-        form.addRow("Audio Sample Rate", self.recording_sample_rate)
-        form.addRow("Audio Channels", self.recording_channels)
-        form.addRow("Audio Codec", self.audio_codec)
-        form.addRow("Audio Bit Depth", self.recording_bit_depth)
+        form.addRow(self.labels.get("audio_sample_rate", "Audio Sample Rate"), self.recording_sample_rate)
+        form.addRow(self.labels.get("audio_channels", "Audio Channels"), self.recording_channels)
+        form.addRow(self.labels.get("audio_codec", "Audio Codec"), self.audio_codec)
+        form.addRow(self.labels.get("audio_bit_depth", "Audio Bit Depth"), self.recording_bit_depth)
 
     def _build_subtitle_tab(self) -> None:
         form = QFormLayout(self.subtitle_tab)
@@ -550,12 +551,12 @@ class ConfigDialog(QDialog):
         self.words_per_minute.setSuffix(" WPM")
 
         # --- Speech Controls ---
-        self.speech_group = QGroupBox("Voice Highlighting Settings")
+        self.speech_group = QGroupBox(self.labels.get("voice_highlighting_settings", "Voice Highlighting Settings"))
         speech_form = QFormLayout(self.speech_group)
         
-        self.speech_partial = QCheckBox("Enable Partial Matching (Real-time)")
+        self.speech_partial = QCheckBox(self.labels.get("enable_partial_matching", "Enable Partial Matching (Real-time)"))
         self.speech_partial.setToolTip("Use partial Vosk results for earlier highlighting. Disable if partial results are noisy.")
-        self.speech_grammar = QCheckBox("Grammar Constrained to Script (Faster)")
+        self.speech_grammar = QCheckBox(self.labels.get("grammar_constrained", "Grammar Constrained to Script (Faster)"))
         self.speech_grammar.setToolTip("Restrict recognition to script words when the selected Vosk model supports runtime grammar.")
         self.speech_debounce = QSpinBox()
         self.speech_debounce.setRange(50, 2000)
@@ -588,7 +589,7 @@ class ConfigDialog(QDialog):
         self.speech_model_type.setToolTip("Large models are more accurate but require more memory and usually respond more slowly.")
         self.speech_model_type.currentIndexChanged.connect(self._on_speech_preset_changed) # Re-eval defaults
         
-        self.speech_instant = QCheckBox("Instant Match (No Debounce)")
+        self.speech_instant = QCheckBox(self.labels.get("instant_match", "Instant Match (No Debounce)"))
         self.speech_beam = QDoubleSpinBox()
         self.speech_beam.setRange(1.0, 30.0)
         self.speech_beam.setSingleStep(0.5)
@@ -603,19 +604,19 @@ class ConfigDialog(QDialog):
 
         speech_form.addRow(self.speech_partial)
         speech_form.addRow(self.speech_grammar)
-        speech_form.addRow("Speech Debounce", self.speech_debounce)
-        speech_form.addRow("Search Window", self.speech_window)
-        speech_form.addRow("Fuzzy Threshold", self.speech_fuzzy)
-        speech_form.addRow("Recognition Preset", self.speech_preset)
-        speech_form.addRow("Language", self.speech_language)
-        speech_form.addRow("Model Size", self.speech_model_type)
-        speech_form.addRow("Filler Words", self.speech_fillers)
-        speech_form.addRow("Audio Chunk Size", self.speech_block)
+        speech_form.addRow(self.labels.get("speech_debounce", "Speech Debounce"), self.speech_debounce)
+        speech_form.addRow(self.labels.get("search_window", "Search Window"), self.speech_window)
+        speech_form.addRow(self.labels.get("fuzzy_threshold", "Fuzzy Threshold"), self.speech_fuzzy)
+        speech_form.addRow(self.labels.get("recognition_preset", "Recognition Preset"), self.speech_preset)
+        speech_form.addRow(self.labels.get("language", "Language"), self.speech_language)
+        speech_form.addRow(self.labels.get("model_size", "Model Size"), self.speech_model_type)
+        speech_form.addRow(self.labels.get("filter_words", "Filter Words"), self.speech_fillers)
+        speech_form.addRow(self.labels.get("audio_chunk_size", "Audio Chunk Size"), self.speech_block)
         speech_form.addRow(self.speech_instant)
-        speech_form.addRow("Search Beam (Speed/Acc)", self.speech_beam)
-        speech_form.addRow("Max Active States", self.speech_max_active)
-        speech_form.addRow("Match Stability (Words)", self.speech_match_min)
-        speech_form.addRow("Lookahead Depth", self.speech_lookahead)
+        speech_form.addRow(self.labels.get("search_beam", "Search Beam (Speed/Acc)"), self.speech_beam)
+        speech_form.addRow(self.labels.get("max_active_states", "Max Active States"), self.speech_max_active)
+        speech_form.addRow(self.labels.get("match_stability", "Match Stability (Words)"), self.speech_match_min)
+        speech_form.addRow(self.labels.get("lookahead_depth", "Lookahead Depth"), self.speech_lookahead)
 
         self.subtitle_help = QLabel(
             "<b>Manual</b>: Highlights follow your keys.<br/>"
@@ -629,24 +630,24 @@ class ConfigDialog(QDialog):
         self.subtitle_timing_mode.currentIndexChanged.connect(self._on_subtitle_timing_changed)
         self.subtitle_preset.currentIndexChanged.connect(self._on_subtitle_preset_changed)
 
-        form.addRow("Subtitle Preset", self.subtitle_preset)
+        form.addRow(self.labels.get("subtitle_preset", "Subtitle Preset"), self.subtitle_preset)
         form.addRow("", self.subtitle_preset_description)
-        form.addRow("Source", self.subtitle_source)
-        form.addRow("Display Mode", self.subtitle_mode)
-        form.addRow("Timing Mode", self.subtitle_timing_mode)
-        form.addRow("Reading Speed", self.words_per_minute)
+        form.addRow(self.labels.get("source", "Source"), self.subtitle_source)
+        form.addRow(self.labels.get("display_mode", "Display Mode"), self.subtitle_mode)
+        form.addRow(self.labels.get("timing_mode", "Timing Mode"), self.subtitle_timing_mode)
+        form.addRow(self.labels.get("reading_speed", "Reading Speed"), self.words_per_minute)
         
         # --- Shortcuts ---
-        self.shortcut_group = QGroupBox("Navigation Shortcuts")
+        self.shortcut_group = QGroupBox(self.labels.get("navigation_shortcuts", "Navigation Shortcuts"))
         short_form = QFormLayout(self.shortcut_group)
         self.short_next_word = ShortcutLineEdit()
         self.short_prev_word = ShortcutLineEdit()
         self.short_next_phrase = ShortcutLineEdit()
         self.short_prev_phrase = ShortcutLineEdit()
-        short_form.addRow("Next Word", self.short_next_word)
-        short_form.addRow("Previous Word", self.short_prev_word)
-        short_form.addRow("Next Phrase", self.short_next_phrase)
-        short_form.addRow("Previous Phrase", self.short_prev_phrase)
+        short_form.addRow(self.labels.get("next_word", "Next Word"), self.short_next_word)
+        short_form.addRow(self.labels.get("previous_word", "Previous Word"), self.short_prev_word)
+        short_form.addRow(self.labels.get("next_phrase", "Next Phrase"), self.short_next_phrase)
+        short_form.addRow(self.labels.get("previous_phrase", "Previous Phrase"), self.short_prev_phrase)
 
         form.addRow(self.speech_group)
         form.addRow(self.shortcut_group)

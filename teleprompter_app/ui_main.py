@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QColorDialog,
 )
 import numpy as np
+from teleprompter_app.utils.app_resources import load_labels
 
 
 class PreviewLabel(QLabel):
@@ -60,7 +61,8 @@ class PreviewOverlay(QWidget):
         self.fps_label.setFont(QFont("monospace", 10))
         self.fps_label.hide()
 
-        self.paused_label = QLabel("Preview paused during video recording", self)
+        labels = load_labels()
+        self.paused_label = QLabel(labels.get("preview_paused", "Preview paused during video recording"), self)
         self.paused_label.setStyleSheet("color: #ffffff; background: rgba(255,0,0,0.6); padding: 10px; border-radius: 4px;")
         self.paused_label.setFont(QFont("Arial", 14, QFont.Weight.Bold))
         self.paused_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -197,8 +199,9 @@ class MainToolbarControls(QWidget):
     background_color_changed = Signal(str)
     camera_transform_changed = Signal(str)
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, language: str = "en") -> None:
         super().__init__(parent)
+        self.labels = load_labels(language)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
@@ -217,7 +220,7 @@ class MainToolbarControls(QWidget):
         self.background_selector.addItem("Color", "color")
         self.background_selector.addItem("Camera Preview", "camera")
         self.background_selector.setCurrentIndex(1)  # Default: Color
-        self.background_color_button = QPushButton("Color…")
+        self.background_color_button = QPushButton(self.labels.get("color_picker", "Color…"))
         self.background_color_button.setToolTip("Choose the solid preview background color")
         self.background_color_button.setMaximumWidth(70)
         
@@ -246,8 +249,8 @@ class MainToolbarControls(QWidget):
         self.camera_transform_selector.addItem("Rotate 90° right", "rotate_90_cw")
         self.camera_transform_selector.addItem("Rotate 90° left", "rotate_90_ccw")
 
-        self.start_btn = QPushButton("Start Recording")
-        self.stop_btn = QPushButton("Stop Recording")
+        self.start_btn = QPushButton(self.labels.get("start_recording", "Start Recording"))
+        self.stop_btn = QPushButton(self.labels.get("stop_recording", "Stop Recording"))
         self.stop_btn.setEnabled(False)
 
         self.mode.setMaximumWidth(190)
@@ -256,16 +259,16 @@ class MainToolbarControls(QWidget):
         self.preview_camera_selector.setMaximumWidth(220)
         self.camera_transform_selector.setMaximumWidth(150)
 
-        layout.addWidget(QLabel("Mode:"))
+        layout.addWidget(QLabel(f"{self.labels.get('mode', 'Mode')}:"))
         layout.addWidget(self.mode)
-        layout.addWidget(QLabel("Bg:"))
+        layout.addWidget(QLabel(f"{self.labels.get('background', 'Background')}:"))
         layout.addWidget(self.background_selector)
         layout.addWidget(self.background_color_button)
-        layout.addWidget(QLabel("Res:"))
+        layout.addWidget(QLabel(f"{self.labels.get('resolution', 'Resolution')}:"))
         layout.addWidget(self.preview_res_selector)
-        layout.addWidget(QLabel("Cam:"))
+        layout.addWidget(QLabel(f"{self.labels.get('camera', 'Camera')}:"))
         layout.addWidget(self.preview_camera_selector)
-        layout.addWidget(QLabel("Transform:"))
+        layout.addWidget(QLabel(f"{self.labels.get('transform', 'Transform')}:"))
         layout.addWidget(self.camera_transform_selector)
         layout.addWidget(self.start_btn)
         layout.addWidget(self.stop_btn)

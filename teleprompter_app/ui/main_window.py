@@ -79,7 +79,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.preview_overlay)
 
         self.settings_panel = SettingsPanel(settings)
-        self.settings_dock = QDockWidget("Settings", self)
+        self.settings_dock = QDockWidget(self.labels.get("settings", "Settings"), self)
         settings_scroll = QScrollArea(self.settings_dock)
         settings_scroll.setWidgetResizable(True)
         settings_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -150,22 +150,22 @@ class MainWindow(QMainWindow):
         toolbar.addAction(self.rewind_action)
         
         # Navigation actions (shortcuts only)
-        self.next_word_action = QAction("Next Word", self)
+        self.next_word_action = QAction(self.labels.get("next_word", "Next Word"), self)
         self._apply_shortcut(self.next_word_action, self.settings.shortcut_next_word, [Qt.Key.Key_Right, Qt.Key.Key_Space])
         self.next_word_action.triggered.connect(self.next_word_requested.emit)
         self.addAction(self.next_word_action)
         
-        self.prev_word_action = QAction("Previous Word", self)
+        self.prev_word_action = QAction(self.labels.get("previous_word", "Previous Word"), self)
         self._apply_shortcut(self.prev_word_action, self.settings.shortcut_prev_word, [Qt.Key.Key_Left])
         self.prev_word_action.triggered.connect(self.prev_word_requested.emit)
         self.addAction(self.prev_word_action)
         
-        self.next_phrase_action = QAction("Next Phrase", self)
+        self.next_phrase_action = QAction(self.labels.get("next_phrase", "Next Phrase"), self)
         self._apply_shortcut(self.next_phrase_action, self.settings.shortcut_next_phrase, [Qt.Key.Key_PageDown])
         self.next_phrase_action.triggered.connect(self.next_phrase_requested.emit)
         self.addAction(self.next_phrase_action)
         
-        self.prev_phrase_action = QAction("Previous Phrase", self)
+        self.prev_phrase_action = QAction(self.labels.get("previous_phrase", "Previous Phrase"), self)
         self._apply_shortcut(self.prev_phrase_action, self.settings.shortcut_prev_phrase, [Qt.Key.Key_PageUp])
         self.prev_phrase_action.triggered.connect(self.prev_phrase_requested.emit)
         self.addAction(self.prev_phrase_action)
