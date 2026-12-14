@@ -1,6 +1,7 @@
 {
   "languages": [
-    {"code": "en", "name": "English", "labels": "App labels/english.json"}
+    {"code": "en", "name": "English", "labels": "App labels/english.json"},
+    {"code": "hi", "name": "हिन्दी", "labels": "App labels/hindi.json"}
   ],
   "default": "en"
 }

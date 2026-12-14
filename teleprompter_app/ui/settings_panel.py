@@ -29,6 +29,7 @@ from teleprompter_app.audio.mic_manager import MicrophoneDevice
 from teleprompter_app.core.parser import InputType
 from teleprompter_app.utils.config import AppSettings
 from teleprompter_app.speech.vosk_engine import detect_model_sample_rate
+from teleprompter_app.utils.app_resources import load_labels
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -87,6 +88,7 @@ class SettingsPanel(QWidget):
     def __init__(self, settings: AppSettings, parent=None) -> None:  # noqa: ANN001
         super().__init__(parent)
         self.settings = settings
+        self.labels = load_labels(getattr(settings, "app_language", "en"))
         self._devices: list[MicrophoneDevice] = []
         self._building = False
         self._build_ui()
@@ -97,7 +99,7 @@ class SettingsPanel(QWidget):
         root.setContentsMargins(12, 12, 12, 12)
         root.setSpacing(12)
 
-        text_group = QGroupBox("Text")
+        text_group = QGroupBox(self.labels.get("text", "Text"))
         text_form = QFormLayout(text_group)
 
         self.font_family = QFontComboBox()
@@ -117,12 +119,12 @@ class SettingsPanel(QWidget):
         style_row.addWidget(self.italic)
         style_row.addWidget(self.underline)
 
-        text_form.addRow("Font", self.font_family)
-        text_form.addRow("Size", self.font_size)
-        text_form.addRow("Color", self.text_color_button)
-        text_form.addRow("Style", style_row)
+        text_form.addRow(self.labels.get("font", "Font"), self.font_family)
+        text_form.addRow(self.labels.get("size", "Size"), self.font_size)
+        text_form.addRow(self.labels.get("color", "Color"), self.text_color_button)
+        text_form.addRow(self.labels.get("style", "Style"), style_row)
 
-        render_group = QGroupBox("Highlighting")
+        render_group = QGroupBox(self.labels.get("highlighting", "Highlighting"))
         render_form = QFormLayout(render_group)
         self.highlight_color_button = QPushButton()
         self.highlight_color_button.setToolTip("Choose highlight color")
@@ -130,28 +132,28 @@ class SettingsPanel(QWidget):
         self.scroll_speed.setRange(1, 100)
         self.scroll_speed.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.scroll_speed.setTickInterval(10)
-        render_form.addRow("Highlight", self.highlight_color_button)
-        render_form.addRow("Scroll speed", self.scroll_speed)
+        render_form.addRow(self.labels.get("highlight", "Highlight"), self.highlight_color_button)
+        render_form.addRow(self.labels.get("scroll_speed", "Scroll speed"), self.scroll_speed)
 
         # Input group
-        input_group = QGroupBox("Input")
+        input_group = QGroupBox(self.labels.get("input", "Input"))
         input_form = QFormLayout(input_group)
         self.input_mode = QComboBox()
         self.input_mode.addItem("Auto from file", "")
         self.input_mode.addItem("Plain text", InputType.PLAIN.value)
         self.input_mode.addItem("Markdown", InputType.MARKDOWN.value)
         self.input_mode.addItem("HTML", InputType.HTML.value)
-        input_form.addRow("Mode", self.input_mode)
+        input_form.addRow(self.labels.get("mode", "Mode"), self.input_mode)
 
         # Audio group
-        audio_group = QGroupBox("Audio")
+        audio_group = QGroupBox(self.labels.get("audio", "Audio"))
         audio_form = QFormLayout(audio_group)
         self.microphone = QComboBox()
         self.speech_sample_rate = QComboBox()
         self.model_profile = QLabel("Model profile: not loaded")
         self.model_profile.setWordWrap(True)
         self.model_profile.setStyleSheet("color: #555; font-size: 11px;")
-        self.refresh_mics = QPushButton("Refresh")
+        self.refresh_mics = QPushButton(self.labels.get("refresh", "Refresh"))
         mic_row = QHBoxLayout()
         mic_row.addWidget(self.microphone, 1)
         mic_row.addWidget(self.refresh_mics)
@@ -160,22 +162,22 @@ class SettingsPanel(QWidget):
         self.model_path.setPlaceholderText("Path to Vosk model directory")
         self.model_preset = QComboBox()
         self._populate_model_presets()
-        self.browse_model = QPushButton("Browse")
-        self.download_models = QPushButton("Download")
+        self.browse_model = QPushButton(self.labels.get("browse", "Browse"))
+        self.download_models = QPushButton(self.labels.get("download", "Download"))
         self.download_models.setToolTip("Open the official Vosk model download page")
         model_row = QHBoxLayout()
         model_row.addWidget(self.model_path, 1)
         model_row.addWidget(self.browse_model)
         model_row.addWidget(self.download_models)
 
-        audio_form.addRow("Listening microphone", mic_row)
-        audio_form.addRow("Listening sample rate", self.speech_sample_rate)
+        audio_form.addRow(self.labels.get("listening_microphone", "Listening microphone"), mic_row)
+        audio_form.addRow(self.labels.get("listening_sample_rate", "Listening sample rate"), self.speech_sample_rate)
         audio_form.addRow("ⓘ Model guidance", self.model_profile)
-        audio_form.addRow("Vosk preset", self.model_preset)
-        audio_form.addRow("Vosk model path", model_row)
+        audio_form.addRow(self.labels.get("vosk_preset", "Vosk preset"), self.model_preset)
+        audio_form.addRow(self.labels.get("vosk_model_path", "Vosk model path"), model_row)
 
         # Project group
-        project_group = QGroupBox("Project")
+        project_group = QGroupBox(self.labels.get("project", "Project"))
         project_form = QFormLayout(project_group)
         self.recording_dir = QLineEdit()
         self.recording_dir.setReadOnly(True)
@@ -184,12 +186,12 @@ class SettingsPanel(QWidget):
         recording_dir_row = QHBoxLayout()
         recording_dir_row.addWidget(self.recording_dir, 1)
         recording_dir_row.addWidget(self.select_recording_dir)
-        project_form.addRow("Directory", recording_dir_row)
+        project_form.addRow(self.labels.get("directory", "Directory"), recording_dir_row)
 
-        controls = QGroupBox("Session")
+        controls = QGroupBox(self.labels.get("session", "Session"))
         controls_layout = QHBoxLayout(controls)
-        self.start_button = QPushButton("Start Listening")
-        self.stop_button = QPushButton("Stop")
+        self.start_button = QPushButton(self.labels.get("start_listening", "Start Listening"))
+        self.stop_button = QPushButton(self.labels.get("stop", "Stop"))
         self.stop_button.setEnabled(False)
         controls_layout.addWidget(self.start_button)
         controls_layout.addWidget(self.stop_button)
