@@ -39,6 +39,8 @@ class AppSettings:
     input_mode: str = ""
     background_color: str = "#000000"
     device_discovery_backend: str = "windows_native"
+    app_language: str = "en"
+    prompt_discovery_on_launch: bool = True
 
     # Recognition
     # Recognition (Highlighter)

@@ -9,6 +9,7 @@ from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
     QMainWindow,
+    QDialog,
     QDockWidget,
     QScrollArea,
     QSizePolicy,
@@ -24,7 +25,9 @@ from teleprompter_app.system_profile import SystemProfile
 from teleprompter_app.system_probe import probe_recording_capabilities
 from teleprompter_app.ui_config import ConfigDialog
 from teleprompter_app.ui.script_editor import ScriptEditorDialog
+from teleprompter_app.ui.app_settings_dialog import AppSettingsDialog
 from teleprompter_app.utils.media_tools import resolve_media_tool
+from teleprompter_app.utils.app_resources import load_labels
 
 
 logger = logging.getLogger(__name__)
@@ -49,6 +52,7 @@ class MainWindow(QMainWindow):
     camera_transform_changed = Signal(str)
     select_recording_dir_requested = Signal()
     config_saved = Signal()
+    app_settings_changed = Signal(dict)
     # Emitted when the config dialog verifies encoders so the controller
     # can update its system_profile with the latest verification state.
     profile_updated = Signal(object)  # carries the updated SystemProfile
@@ -64,8 +68,9 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = settings
         self.system_profile = system_profile
+        self.labels = load_labels(getattr(settings, "app_language", "en"))
         self._script_source_text = ""
-        self.setWindowTitle("AI Teleprompter with Real-Time Speech Highlighting")
+        self.setWindowTitle(self.labels.get("application_title", "AI Teleprompter with Real-Time Speech Highlighting"))
         self._fit_to_available_screen()
 
         self.teleprompter = TeleprompterView(settings)
@@ -88,7 +93,7 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.settings_dock)
 
         self.settings_action = self.settings_dock.toggleViewAction()
-        self.settings_action.setText("View Settings")
+        self.settings_action.setText(self.labels.get("view_settings", "View Settings"))
         self.settings_action.setShortcut("Ctrl+Shift+S")
         self.settings_action.setToolTip("Show or hide Settings")
         self.settings_action.triggered.connect(self._on_settings_action)
@@ -117,25 +122,28 @@ class MainWindow(QMainWindow):
         toolbar = self.addToolBar("Controls")
         toolbar.setMovable(False)
 
-        self.open_action = QAction("Open Script", self)
+        self.open_action = QAction(self.labels.get("open_script", "Open Script"), self)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
-        self.start_action = QAction("Start", self)
+        self.start_action = QAction(self.labels.get("start", "Start"), self)
         self.start_action.setShortcut("Ctrl+R")
-        self.stop_action = QAction("Stop", self)
+        self.stop_action = QAction(self.labels.get("stop", "Stop"), self)
         self.stop_action.setShortcut("Ctrl+.")
         self.stop_action.setEnabled(False)
-        self.rewind_action = QAction("Rewind", self)
+        self.rewind_action = QAction(self.labels.get("rewind", "Rewind"), self)
         self.rewind_action.setShortcut("Ctrl+Home")
 
-        self.edit_script_action = QAction("Edit Script / Paste", self)
+        self.edit_script_action = QAction(self.labels.get("edit_script", "Edit Script / Paste"), self)
         self.edit_script_action.setShortcut("Ctrl+E")
         self.edit_script_action.triggered.connect(self._on_edit_script)
 
         toolbar.addAction(self.open_action)
         toolbar.addAction(self.edit_script_action)
         toolbar.addAction(self.settings_action)
-        self.config_action = QAction("Configure", self)
+        self.config_action = QAction(self.labels.get("configure", "Configure"), self)
         toolbar.addAction(self.config_action)
+        self.app_settings_action = QAction(self.labels.get("app_settings", "App Settings"), self)
+        self.app_settings_action.triggered.connect(self._on_app_settings)
+        toolbar.addAction(self.app_settings_action)
         toolbar.addSeparator()
         toolbar.addAction(self.start_action)
         toolbar.addAction(self.stop_action)
@@ -208,6 +216,13 @@ class MainWindow(QMainWindow):
         dialog = ScriptEditorDialog(self._script_source_text, self)
         dialog.script_updated.connect(self.script_pasted.emit)
         dialog.exec()
+
+    def _on_app_settings(self) -> None:
+        dialog = AppSettingsDialog(self.settings, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            values = dialog.save_preferences()
+            self.settings = self.settings.updated(values)
+            self.app_settings_changed.emit(values)
 
     def _apply_shortcut(self, action: QAction, shortcut_str: str, defaults: list) -> None:
         if not shortcut_str:

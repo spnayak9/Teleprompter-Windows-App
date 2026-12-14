@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
     QDialogButtonBox,
+    QComboBox,
     QGroupBox,
     QLabel,
     QProgressDialog,
@@ -16,19 +17,27 @@ from PySide6.QtWidgets import (
 
 from teleprompter_app.device_discovery.backend_factory import BackendFactory
 from teleprompter_app.device_discovery.device_manager import DeviceManager
+from teleprompter_app.utils.app_resources import load_labels
 
 
 class BackendSelectionDialog(QDialog):
     """Require an explicit backend choice before any hardware is queried."""
 
-    def __init__(self, last_selected: str = "windows_native", parent=None) -> None:
+    def __init__(self, last_selected: str = "windows_native", prompt_on_launch: bool = True, parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Select Device Discovery Method")
+        labels = load_labels()
+        self.setWindowTitle(labels.get("select_discovery_method", "Select Device Discovery Method"))
         self.setMinimumWidth(610)
         layout = QVBoxLayout(self)
-        heading = QLabel("Select how cameras and microphones are discovered.")
+        heading = QLabel(labels.get("discovery_prompt", "Select how cameras and microphones are discovered."))
         heading.setStyleSheet("font-size: 16px; font-weight: 600")
         layout.addWidget(heading)
+
+        self.preference_combo = QComboBox()
+        self.preference_combo.addItem(labels.get("set_default", "Set as default device discovery mode"), False)
+        self.preference_combo.addItem(labels.get("ask_each_time", "Ask me every time"), True)
+        self.preference_combo.setCurrentIndex(1 if prompt_on_launch else 0)
+        layout.addWidget(self.preference_combo)
 
         self._group = QButtonGroup(self)
         self._buttons: dict[str, QRadioButton] = {}
@@ -81,6 +90,10 @@ class BackendSelectionDialog(QDialog):
             if button.isChecked():
                 return key
         return ""
+
+    @property
+    def prompt_on_launch(self) -> bool:
+        return bool(self.preference_combo.currentData())
 
     @Slot()
     def _update_continue(self) -> None:

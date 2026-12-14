@@ -20,6 +20,7 @@ from teleprompter_app.ui.backend_selection_dialog import (
 )
 from teleprompter_app.utils.config import ConfigManager
 from teleprompter_app.utils.logger import configure_logging, shutdown_logging
+from teleprompter_app.utils.app_resources import load_discovery_preferences, save_discovery_preferences
 
 
 def main() -> int:
@@ -34,12 +35,26 @@ def main() -> int:
 
     config = ConfigManager()
     settings = config.load()
+    discovery_preferences = load_discovery_preferences()
+    prompt_on_launch = bool(discovery_preferences.get("prompt_on_launch", settings.prompt_discovery_on_launch))
+    preferred_backend = discovery_preferences.get("mode") or settings.device_discovery_backend
     manager = None
     while True:
-        selector = BackendSelectionDialog(settings.device_discovery_backend)
-        if selector.exec() != QDialog.Accepted:
-            return 0
-        selected = selector.selected_backend
+        if prompt_on_launch:
+            selector = BackendSelectionDialog(preferred_backend, prompt_on_launch=True)
+            if selector.exec() != QDialog.Accepted:
+                return 0
+            selected = selector.selected_backend
+            prompt_on_launch = selector.prompt_on_launch
+            preferred_backend = selected
+            save_discovery_preferences(selected, prompt_on_launch)
+        else:
+            selected = preferred_backend
+            if not BackendFactory.availability().get(selected, (False, ""))[0]:
+                # A configured backend can become unavailable after an
+                # update; give the user a chance to select a working one.
+                prompt_on_launch = True
+                continue
         settings = settings.updated({"device_discovery_backend": selected})
         config.save(settings)
         switch_backend = False

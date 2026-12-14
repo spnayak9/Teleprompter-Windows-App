@@ -1,0 +1,17 @@
+{
+  "application_title": "AI Teleprompter with Real-Time Speech Highlighting",
+  "view_settings": "View Settings",
+  "open_script": "Open Script",
+  "edit_script": "Edit Script / Paste",
+  "configure": "Configure",
+  "app_settings": "App Settings",
+  "start": "Start",
+  "stop": "Stop",
+  "rewind": "Rewind",
+  "select_discovery_method": "Select Device Discovery Method",
+  "discovery_prompt": "Select how cameras and microphones are discovered.",
+  "windows_native": "Windows API — Intelligent Device Discovery (Recommended)",
+  "ffmpeg_legacy": "FFmpeg — Legacy Device Probing",
+  "set_default": "Set as default device discovery mode",
+  "ask_each_time": "Ask me every time"
+}

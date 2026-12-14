@@ -1,0 +1,6 @@
+{
+  "languages": [
+    {"code": "en", "name": "English", "labels": "App labels/english.json"}
+  ],
+  "default": "en"
+}

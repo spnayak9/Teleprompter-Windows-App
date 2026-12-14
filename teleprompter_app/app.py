@@ -142,6 +142,7 @@ class TeleprompterController(QObject):
         self.window.background_color_changed.connect(self._on_background_color_changed)
         self.window.camera_transform_changed.connect(self._on_camera_transform_changed)
         self.window.config_saved.connect(self._on_config_saved)
+        self.window.app_settings_changed.connect(self._on_app_settings_changed)
         # Config dialog → Controller: keep system_profile in sync after verification
         self.window.profile_updated.connect(self._on_profile_updated)
         
@@ -1121,6 +1122,12 @@ class TeleprompterController(QObject):
         logger.error(f"Recording Error: {message}")
         QMessageBox.critical(self.window, "Recording Error", message)
         self._on_recording_stopped(-1)
+
+    def _on_app_settings_changed(self, values: dict) -> None:
+        """Persist JSON-backed app preferences alongside normal settings."""
+        self.settings = self.settings.updated(values)
+        self.settings_manager.save(self.settings)
+        self.window.set_status("App settings saved. Restart to apply discovery changes.")
 
     def _on_preview_error(self, message: str):
         logger.error(f"Preview Error: {message}")
