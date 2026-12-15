@@ -145,7 +145,11 @@ class MediaToolTests(unittest.TestCase):
         selector = patch.object(main, "BackendSelectionDialog")
         with patch.object(main, "QApplication"), selector as dialog_type, patch.object(
             main, "TeleprompterController"
-        ) as controller, patch.object(main, "DeviceManager") as manager:
+        ) as controller, patch.object(main, "DeviceManager") as manager, patch.object(
+            main,
+            "load_discovery_preferences",
+            return_value={"mode": "windows_native", "prompt_on_launch": True},
+        ):
             dialog_type.return_value.exec.return_value = main.QDialog.Rejected
             self.assertEqual(main.main(), 0)
             controller.assert_not_called()

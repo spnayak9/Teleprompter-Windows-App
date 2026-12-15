@@ -43,6 +43,7 @@ def main() -> int:
         if prompt_on_launch:
             selector = BackendSelectionDialog(preferred_backend, prompt_on_launch=True)
             if selector.exec() != QDialog.Accepted:
+                shutdown_logging()
                 return 0
             selected = selector.selected_backend
             prompt_on_launch = selector.prompt_on_launch
@@ -76,6 +77,7 @@ def main() -> int:
                 if message.clickedButton() is switch:
                     switch_backend = True
                     break
+                shutdown_logging()
                 return 1
         if switch_backend:
             continue

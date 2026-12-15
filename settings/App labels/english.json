@@ -49,5 +49,13 @@
   "model_profile_not_loaded": "Model profile: not loaded", "device_discovery_engine": "Device Discovery Engine",
   "output_preset": "Output Preset", "capture_source": "Capture Source", "video_encoding": "Video Encoding",
   "reading_speed": "Reading Speed", "next_word": "Next Word", "previous_word": "Previous Word",
-  "next_phrase": "Next Phrase", "previous_phrase": "Previous Phrase", "save": "Save", "cancel": "Cancel"
+  "next_phrase": "Next Phrase", "previous_phrase": "Previous Phrase", "save": "Save", "cancel": "Cancel",
+  "recognition_balanced": "Balanced", "recognition_balanced_description": "Balances responsiveness with recovery from small speech differences.",
+  "recognition_turbo": "Turbo", "recognition_turbo_description": "Uses partial results and a short path for the fastest highlighting.",
+  "recognition_stable": "Stable", "recognition_stable_description": "Requires stronger matches to reduce accidental advances.",
+  "recognition_script_locked_vosk": "Script-Locked Vosk", "recognition_script_locked_vosk_description": "Constrains Vosk to script vocabulary, matching TalkPrompter grammar mode.",
+  "recognition_live_partial_follow": "Live Partial Follow", "recognition_live_partial_follow_description": "Advances from partial hypotheses with minimal debounce for live speech.",
+  "recognition_pause_stable_tracking": "Pause-Stable Tracking", "recognition_pause_stable_tracking_description": "Waits briefly at pauses while preserving a generous search window.",
+  "recognition_reacquire_after_skip": "Reacquire After Skip", "recognition_reacquire_after_skip_description": "Uses a wide look-ahead window to recover after missed or skipped words.",
+  "recognition_custom": "Custom", "recognition_custom_description": "Manual recognition settings."
 }

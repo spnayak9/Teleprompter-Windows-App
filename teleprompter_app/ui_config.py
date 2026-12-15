@@ -237,6 +237,17 @@ SUBTITLE_PRESETS = {
     },
 }
 
+RECOGNITION_PRESETS = (
+    ("balanced", "recognition_balanced", "recognition_balanced_description"),
+    ("turbo", "recognition_turbo", "recognition_turbo_description"),
+    ("stable", "recognition_stable", "recognition_stable_description"),
+    ("script_locked_vosk", "recognition_script_locked_vosk", "recognition_script_locked_vosk_description"),
+    ("live_partial_follow", "recognition_live_partial_follow", "recognition_live_partial_follow_description"),
+    ("pause_stable_tracking", "recognition_pause_stable_tracking", "recognition_pause_stable_tracking_description"),
+    ("reacquire_after_skip", "recognition_reacquire_after_skip", "recognition_reacquire_after_skip_description"),
+    ("custom", "recognition_custom", "recognition_custom_description"),
+)
+
 
 class ConfigDialog(QDialog):
     saved = Signal(AppSettings)
@@ -574,7 +585,16 @@ class ConfigDialog(QDialog):
         self.speech_block.addItems(["128", "256", "512", "1024", "2048", "4096"])
         
         self.speech_preset = QComboBox()
-        self.speech_preset.addItems(["Balanced", "Turbo", "Stable", "Custom"])
+        for preset_id, label_key, description_key in RECOGNITION_PRESETS:
+            self.speech_preset.addItem(
+                self.labels.get(label_key, preset_id.replace("_", " ").title()),
+                preset_id,
+            )
+            self.speech_preset.setItemData(
+                self.speech_preset.count() - 1,
+                self.labels.get(description_key, ""),
+                Qt.ItemDataRole.ToolTipRole,
+            )
         self.speech_preset.currentIndexChanged.connect(self._on_speech_preset_changed)
         
         self.speech_language = QComboBox()
@@ -717,7 +737,7 @@ class ConfigDialog(QDialog):
             self.speech_debounce.setValue(int(preset["speech_debounce_ms"]))
             self.speech_window.setValue(int(preset["speech_window_size"]))
             self.speech_fuzzy.setValue(int(preset["speech_fuzzy_threshold"]))
-            self.speech_preset.setCurrentText(str(preset["speech_preset"]).capitalize())
+            self._set_combo_by_data(self.speech_preset, str(preset["speech_preset"]))
             self._set_combo_by_data(self.speech_language, preset["speech_language"])
             self._set_combo_by_data(self.speech_model_type, preset["speech_model_type"])
             self.speech_fillers.setText(str(preset["speech_filler_words"]))
@@ -956,7 +976,7 @@ class ConfigDialog(QDialog):
                 self.fps.setCurrentIndex(0)
 
     def _on_speech_preset_changed(self) -> None:
-        preset = self.speech_preset.currentText().lower()
+        preset = str(self.speech_preset.currentData() or "custom")
         model = self.speech_model_type.currentData()
         
         if preset == "custom":
@@ -983,6 +1003,26 @@ class ConfigDialog(QDialog):
             self.speech_instant.setChecked(False)
             self.speech_match_min.setValue(2)
             self.speech_lookahead.setValue(15)
+        elif preset == "script_locked_vosk":
+            self.speech_partial.setChecked(True); self.speech_grammar.setChecked(True)
+            self.speech_debounce.setValue(75); self.speech_window.setValue(6); self.speech_fuzzy.setValue(1)
+            self.speech_beam.setValue(3.0 if is_small else 5.0); self.speech_max_active.setValue(1000 if is_small else 2000)
+            self.speech_instant.setChecked(True); self.speech_match_min.setValue(1); self.speech_lookahead.setValue(12)
+        elif preset == "live_partial_follow":
+            self.speech_partial.setChecked(True); self.speech_grammar.setChecked(True)
+            self.speech_debounce.setValue(50); self.speech_window.setValue(8); self.speech_fuzzy.setValue(1)
+            self.speech_beam.setValue(8.0 if is_small else 10.0); self.speech_max_active.setValue(3000 if is_small else 4000)
+            self.speech_instant.setChecked(True); self.speech_match_min.setValue(1); self.speech_lookahead.setValue(40)
+        elif preset == "pause_stable_tracking":
+            self.speech_partial.setChecked(True); self.speech_grammar.setChecked(True)
+            self.speech_debounce.setValue(300); self.speech_window.setValue(15); self.speech_fuzzy.setValue(2)
+            self.speech_beam.setValue(13.0 if is_small else 15.0); self.speech_max_active.setValue(7000)
+            self.speech_instant.setChecked(False); self.speech_match_min.setValue(2); self.speech_lookahead.setValue(20)
+        elif preset == "reacquire_after_skip":
+            self.speech_partial.setChecked(True); self.speech_grammar.setChecked(True)
+            self.speech_debounce.setValue(200); self.speech_window.setValue(30); self.speech_fuzzy.setValue(3)
+            self.speech_beam.setValue(18.0 if is_small else 20.0); self.speech_max_active.setValue(10000)
+            self.speech_instant.setChecked(False); self.speech_match_min.setValue(2); self.speech_lookahead.setValue(60)
 
     def _on_speech_language_changed(self) -> None:
         lang = self.speech_language.currentData()
@@ -1123,7 +1163,7 @@ class ConfigDialog(QDialog):
         self.speech_grammar.setChecked(self.settings.speech_grammar_enabled)
         self._set_combo_by_data(self.speech_block, str(self.settings.speech_block_size))
         
-        self.speech_preset.setCurrentText(self.settings.speech_preset.capitalize())
+        self._set_combo_by_data(self.speech_preset, self.settings.speech_preset)
         self._set_combo_by_data(self.speech_language, self.settings.speech_language)
         self._set_combo_by_data(self.speech_model_type, self.settings.speech_model_type)
         # Language changes provide convenient defaults, but persisted or
@@ -1269,7 +1309,7 @@ class ConfigDialog(QDialog):
             "speech_filler_words": self.speech_fillers.text().strip(),
             "speech_block_size": int(self.speech_block.currentText() or 1024),
             
-            "speech_preset": self.speech_preset.currentText().lower(),
+            "speech_preset": self.speech_preset.currentData() or "custom",
             "speech_language": self.speech_language.currentData() or "en-us",
             "speech_model_type": self.speech_model_type.currentData() or "small",
             

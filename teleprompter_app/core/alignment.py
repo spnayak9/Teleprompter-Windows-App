@@ -326,3 +326,88 @@ class AlignmentEngine:
 
         compacted = [digit for digit in compacted if digit != "0"]
         return (first + "".join(compacted) + "000")[:4]
+
+
+class RealtimeScriptMatcher:
+    """Stateful streaming matcher modeled on TalkPrompter's ScriptMatcher.
+
+    Vosk partial results represent the whole current utterance, not a new-word
+    delta.  This matcher therefore re-evaluates the latest hypothesis tail,
+    keeps an anchor in the script, pauses on misses, and widens the search to
+    reacquire after a skipped phrase.
+    """
+
+    def __init__(self, tokens: list[Token]) -> None:
+        self.tokens = tokens
+        self.anchor = 0
+        self.no_match_count = 0
+        self.state = "Idle"
+
+    def reset(self) -> None:
+        self.anchor = 0
+        self.no_match_count = 0
+        self.state = "Idle"
+
+    def seek(self, token_index: int) -> None:
+        self.anchor = max(0, min(len(self.tokens), token_index + 1))
+        self.no_match_count = 0
+        self.state = "Idle"
+
+    def process(
+        self,
+        spoken_words: Iterable[RecognizedWord | str],
+        *,
+        forward_window: int = 30,
+        back_tolerance: int = 6,
+        accept_threshold: float = 0.60,
+        reacquire_threshold: float = 0.52,
+        lost_threshold: int = 8,
+        min_words: int = 1,
+    ) -> int | None:
+        words: list[str] = []
+        for item in spoken_words:
+            raw = item.word if isinstance(item, RecognizedWord) else str(item)
+            normalized = normalize_word(raw)
+            if normalized and normalized not in FILLER_WORDS:
+                words.append(normalized)
+        if not words or not self.tokens:
+            return None
+
+        tail = words[-min(12, len(words)):]
+        exact_next = (
+            len(tail) == 1
+            and self.anchor < len(self.tokens)
+            and tail[0] == self.tokens[self.anchor].normalized
+        )
+        if len(tail) < min_words and not exact_next:
+            return None
+
+        result = self._search(tail, max(0, self.anchor - len(tail) - back_tolerance),
+                               min(len(self.tokens), self.anchor + len(tail) + forward_window), accept_threshold)
+        if result is not None and result < self.anchor:
+            result = None
+        if result is None and self.no_match_count >= lost_threshold:
+            result = self._search(tail, self.anchor,
+                                  min(len(self.tokens), self.anchor + forward_window * 3), reacquire_threshold)
+        if result is not None:
+            self.anchor = result + 1
+            self.no_match_count = 0
+            self.state = "Tracking"
+            return result
+
+        self.no_match_count += 1
+        self.state = "Lost" if self.no_match_count >= lost_threshold else "Paused"
+        return None
+
+    def _search(self, spoken: list[str], start: int, end: int, threshold: float) -> int | None:
+        best_score = threshold
+        best_end: int | None = None
+        for candidate in range(start, max(start, end)):
+            reference = [token.normalized for token in self.tokens[candidate:candidate + len(spoken)]]
+            if not reference:
+                continue
+            score = SequenceMatcher(None, spoken, reference).ratio()
+            if score > best_score:
+                best_score = score
+                best_end = candidate + len(reference) - 1
+        return best_end

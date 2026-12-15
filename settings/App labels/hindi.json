@@ -36,4 +36,12 @@
   "output_preset": "आउटपुट प्रीसेट", "capture_source": "कैप्चर स्रोत", "video_encoding": "वीडियो एन्कोडिंग",
   "reading_speed": "पढ़ने की गति", "next_word": "अगला शब्द", "previous_word": "पिछला शब्द",
   "next_phrase": "अगला वाक्यांश", "previous_phrase": "पिछला वाक्यांश", "save": "सहेजें", "cancel": "रद्द करें"
+  ,"recognition_balanced": "संतुलित", "recognition_balanced_description": "छोटे भाषण-अंतर के साथ गति और पुनर्प्राप्ति का संतुलन।",
+  "recognition_turbo": "टर्बो", "recognition_turbo_description": "तेज़ हाइलाइटिंग के लिए आंशिक परिणाम और कम विलंब।",
+  "recognition_stable": "स्थिर", "recognition_stable_description": "गलत आगे बढ़ने से बचने के लिए मजबूत मिलान आवश्यक।",
+  "recognition_script_locked_vosk": "स्क्रिप्ट-लॉक्ड Vosk", "recognition_script_locked_vosk_description": "TalkPrompter जैसी ग्रामर मोड में Vosk को स्क्रिप्ट शब्दों तक सीमित करता है।",
+  "recognition_live_partial_follow": "लाइव आंशिक अनुसरण", "recognition_live_partial_follow_description": "लाइव भाषण के लिए आंशिक परिणामों से तुरंत आगे बढ़ता है।",
+  "recognition_pause_stable_tracking": "विराम-स्थिर ट्रैकिंग", "recognition_pause_stable_tracking_description": "विराम पर थोड़ी देर रुककर बड़ा खोज क्षेत्र बनाए रखता है।",
+  "recognition_reacquire_after_skip": "स्किप के बाद पुनः पकड़", "recognition_reacquire_after_skip_description": "छूटे शब्दों के बाद विस्तृत look-ahead से मिलान पुनः प्राप्त करता है।",
+  "recognition_custom": "कस्टम", "recognition_custom_description": "मैन्युअल पहचान सेटिंग्स।"
 }

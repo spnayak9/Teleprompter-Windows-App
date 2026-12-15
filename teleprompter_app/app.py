@@ -13,7 +13,7 @@ from teleprompter_app.speech.recognizer import RecognitionResult
 from teleprompter_app.speech.vosk_engine import VoskSpeechRecognizer
 from teleprompter_app.core.parser import ScriptParser, InputType
 from teleprompter_app.core.tokenizer import ScriptTokenizer
-from teleprompter_app.core.alignment import AlignmentEngine
+from teleprompter_app.core.alignment import AlignmentEngine, RealtimeScriptMatcher
 from teleprompter_app.audio.mic_manager import MicrophoneDevice, MicrophoneManager
 from teleprompter_app.preview import PreviewController
 from teleprompter_app.device_discovery.device_manager import DeviceManager
@@ -82,6 +82,7 @@ class TeleprompterController(QObject):
         self.parser = ScriptParser()
         self.tokenizer = ScriptTokenizer()
         self.alignment_engine = AlignmentEngine()
+        self.realtime_matcher: RealtimeScriptMatcher | None = None
         
         # Recognition
         self.recognition_bridge = RecognitionBridge()
@@ -395,6 +396,7 @@ class TeleprompterController(QObject):
             tokenized = self.tokenizer.tokenize_html(parsed.html)
             
             self.alignment_engine.set_tokens(tokenized.tokens)
+            self.realtime_matcher = RealtimeScriptMatcher(tokenized.tokens)
             self.current_script_text = parsed.plain_text
             self.current_script_tokens = tokenized.tokens
             self.window.set_document(
@@ -423,6 +425,7 @@ class TeleprompterController(QObject):
         
         # Load into alignment engine
         self.alignment_engine.set_tokens(tokenized.tokens)
+        self.realtime_matcher = RealtimeScriptMatcher(tokenized.tokens)
         
         self.current_highlight_index = -1
         self.window.set_status(f"Script loaded ({len(tokenized.tokens)} words)")
@@ -447,6 +450,8 @@ class TeleprompterController(QObject):
             return
 
         try:
+            if grammar is None and self.settings.speech_grammar_enabled:
+                grammar = self._build_script_grammar()
             # Use the dedicated highlighting microphone if selected, otherwise fallback
             mic_index = self.settings.highlight_microphone_index
             if mic_index == -1:
@@ -471,6 +476,21 @@ class TeleprompterController(QObject):
             logger.exception("Failed to start recognition")
             QMessageBox.critical(self.window, "Error", f"Could not start speech recognition: {e}")
 
+    def _build_script_grammar(self) -> list[str]:
+        """Build TalkPrompter-style bounded grammar from the current script."""
+        import re
+
+        words = re.findall(r"[a-z0-9']+", self.current_script_text.casefold())
+        vocabulary = sorted(set(words))
+        # Large grammars slow Vosk and can exceed its runtime grammar graph;
+        # TalkPrompter falls back to open-vocabulary decoding above this size.
+        if not vocabulary or len(vocabulary) > 1200:
+            logger.info("Vosk grammar disabled for vocabulary size %d", len(vocabulary))
+            return []
+        vocabulary.extend(["[unk]", "[um]", "[uh]"])
+        logger.info("Using script-constrained Vosk grammar (%d words)", len(vocabulary))
+        return vocabulary
+
     @Slot()
     def stop_listening(self):
         if self.recognizer:
@@ -481,6 +501,8 @@ class TeleprompterController(QObject):
     @Slot()
     def rewind_script(self):
         self.alignment_engine.reset()
+        if self.realtime_matcher:
+            self.realtime_matcher.reset()
         self.current_highlight_index = -1
         self.window.highlight_word(-1)
 
@@ -491,7 +513,9 @@ class TeleprompterController(QObject):
         if not self.settings.speech_partial_matching and not result.is_final:
             return
 
-        # 1. Highlighting / Alignment Logic
+        # TalkPrompter-style stateful matching: each partial is the complete
+        # current utterance, so match its tail against an anchored script
+        # window instead of treating every callback as a new-word delta.
         now = time.monotonic()
         debounce_sec = (self.settings.speech_debounce_ms or 300) / 1000.0
         
@@ -500,30 +524,34 @@ class TeleprompterController(QObject):
             if now - self._last_speech_highlight_time < debounce_sec:
                 return
 
-        # Search in window ahead of current cursor
-        start_idx = max(0, self.current_highlight_index)
-        window = self.settings.speech_lookahead or self.settings.speech_window_size or 20
-        
-        # Fuzzy threshold mapping: UI 0-5 -> score 90 down to 60
-        threshold = 90 - (min(5, self.settings.speech_fuzzy_threshold) * 6)
-        
-        matches = self.alignment_engine.align_in_window(
-            result.words,
-            start_index=start_idx,
-            window_size=window,
-            fuzzy_threshold=threshold
-        )
-        
-        if matches:
-            # Check phrase match stability: min_match=1 for instant, 2+ for stability
-            min_match = self.settings.speech_phrase_match_min or 1
-            if len(matches) < min_match and not result.is_final:
-                return
-
-            latest_match = matches[-1]
-            if latest_match.token_index >= self.current_highlight_index:
+        if not hasattr(self, "realtime_matcher"):
+            # Compatibility for lightweight controller tests and extensions
+            # that inject the legacy alignment engine.
+            self.realtime_matcher = None
+        if self.realtime_matcher is None and not hasattr(self, "current_script_tokens"):
+            matches = self.alignment_engine.align_in_window(
+                result.words,
+                start_index=max(0, self.current_highlight_index),
+                window_size=self.settings.speech_lookahead or self.settings.speech_window_size or 20,
+                fuzzy_threshold=90 - min(5, self.settings.speech_fuzzy_threshold) * 6,
+            )
+            if matches:
                 self._last_speech_highlight_time = now
-                self._move_highlight(latest_match.token_index, source="speech")
+                self._move_highlight(matches[-1].token_index, source="speech")
+            return
+        if self.realtime_matcher is None:
+            self.realtime_matcher = RealtimeScriptMatcher(getattr(self, "current_script_tokens", []))
+        fuzzy = max(0.45, 0.78 - min(5, self.settings.speech_fuzzy_threshold) * 0.06)
+        matched = self.realtime_matcher.process(
+            result.words,
+            forward_window=max(8, self.settings.speech_lookahead or self.settings.speech_window_size or 20),
+            accept_threshold=fuzzy,
+            reacquire_threshold=max(0.42, fuzzy - 0.08),
+            min_words=self.settings.speech_phrase_match_min or 1,
+        )
+        if matched is not None and matched >= self.current_highlight_index:
+            self._last_speech_highlight_time = now
+            self._move_highlight(matched, source="speech")
 
     def _move_highlight(self, index: int, source: str) -> None:
         """Central authoritative dispatcher for all highlight changes."""
@@ -538,7 +566,8 @@ class TeleprompterController(QObject):
         
         if source in ("keys", "manual"):
             # Always allowed
-            pass
+            if self.realtime_matcher:
+                self.realtime_matcher.seek(index)
         elif source == "timer":
             if mode != SubtitleTimingMode.AUTO:
                 return
@@ -699,17 +728,7 @@ class TeleprompterController(QObject):
         if self.recognizer is None or not self.recognizer.is_running:
             self._recognition_started_by_recording = True
             
-            # Optimization: Use script grammar to reduce latency on low-end CPUs (Ryzen 3)
-            grammar = []
-            if self.current_script_text:
-                import re
-                words = re.findall(r"[a-z0-9']+", self.current_script_text.lower())
-                grammar = sorted(list(set(words)))
-                grammar.extend(["[um]", "[uh]", "the", "a", "and"])
-            
-            if grammar:
-                logger.info("Starting recognition with script-based grammar (%d words).", len(grammar))
-            
+            grammar = self._build_script_grammar()
             self.start_listening(grammar=grammar)
 
     def _on_word_highlighted(self, index: int) -> None:

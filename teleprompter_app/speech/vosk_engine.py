@@ -177,9 +177,6 @@ class VoskSpeechRecognizer(SpeechRecognizer):
         on_status: StatusCallback | None,
         on_error: ErrorCallback | None,
     ) -> None:
-        emitted_word_count = 0
-        emitted_partial_words: list[str] = []
-
         try:
             model_path = Path(self.model_path).expanduser().resolve()
 
@@ -252,25 +249,16 @@ class VoskSpeechRecognizer(SpeechRecognizer):
                 if accepted:
                     payload = json.loads(recognizer.Result())
                     result = self._payload_to_result(payload, is_final=True)
-                    new_words = self._new_words_after_partial(result.words, emitted_partial_words)
-                    emitted_word_count = 0
-                    emitted_partial_words = []
-                    if new_words:
-                        on_result(RecognitionResult(" ".join(w.word for w in new_words), new_words, True))
+                    # TalkPrompter feeds the complete utterance hypothesis to
+                    # its stateful matcher. Do the same so partial revisions
+                    # can correct earlier words instead of being lost.
+                    if result.words:
+                        on_result(result)
                 else:
                     payload = json.loads(recognizer.PartialResult())
                     result = self._payload_to_result(payload, is_final=False)
                     if result.words:
-                        current_partial_words = [normalize_word(word.word) for word in result.words]
-                        if self._starts_with(current_partial_words, emitted_partial_words):
-                            emitted_word_count = min(emitted_word_count, len(result.words))
-                            new_words = result.words[emitted_word_count:]
-                        else:
-                            new_words = result.words
-                        emitted_word_count = len(result.words)
-                        emitted_partial_words = current_partial_words
-                        if new_words:
-                            on_result(RecognitionResult(" ".join(w.word for w in new_words), new_words, False))
+                        on_result(result)
 
         except Exception as exc:
             logger.exception("Vosk recognition failed")

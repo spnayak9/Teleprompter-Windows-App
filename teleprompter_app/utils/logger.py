@@ -150,17 +150,29 @@ class LoggingContext:
             "incomplete": incomplete,
             "counts": self.counts,
         }
-        temporary = self.summary_path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-        temporary.replace(self.summary_path)
+        # Test fixtures and external cleanup tools can remove a session
+        # directory while the process is still shutting down. Recreate it
+        # when possible so the final summary remains atomic; if the location
+        # is no longer writable, shutdown must still complete cleanly.
+        try:
+            self.session_dir.mkdir(parents=True, exist_ok=True)
+            temporary = self.summary_path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+            temporary.replace(self.summary_path)
+        except OSError:
+            return
 
     def close(self) -> None:
-        self.write_summary(incomplete=False)
-        for handler in self._handlers:
-            handler.flush()
-            handler.close()
-            logging.getLogger().removeHandler(handler)
-        self._handlers.clear()
+        try:
+            self.write_summary(incomplete=False)
+        finally:
+            for handler in self._handlers:
+                try:
+                    handler.flush()
+                finally:
+                    handler.close()
+                    logging.getLogger().removeHandler(handler)
+            self._handlers.clear()
 
 
 def _handle_exception(exc_type, exc_value, exc_traceback) -> None:
