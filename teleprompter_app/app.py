@@ -175,6 +175,10 @@ class TeleprompterController(QObject):
         
         # Internal state for speech debouncing
         self._last_speech_highlight_time = 0.0
+        # A matcher may advance while the UI debounce interval is active. Keep
+        # that result so the next callback paints the latest stable word
+        # instead of losing it between partial hypotheses.
+        self._pending_speech_index: int | None = None
 
     @Slot(str)
     def _on_device_refresh_failed(self, message: str) -> None:
@@ -397,6 +401,7 @@ class TeleprompterController(QObject):
             
             self.alignment_engine.set_tokens(tokenized.tokens)
             self.realtime_matcher = RealtimeScriptMatcher(tokenized.tokens)
+            self._pending_speech_index = None
             self.current_script_text = parsed.plain_text
             self.current_script_tokens = tokenized.tokens
             self.window.set_document(
@@ -426,6 +431,7 @@ class TeleprompterController(QObject):
         # Load into alignment engine
         self.alignment_engine.set_tokens(tokenized.tokens)
         self.realtime_matcher = RealtimeScriptMatcher(tokenized.tokens)
+        self._pending_speech_index = None
         
         self.current_highlight_index = -1
         self.window.set_status(f"Script loaded ({len(tokenized.tokens)} words)")
@@ -504,6 +510,7 @@ class TeleprompterController(QObject):
         if self.realtime_matcher:
             self.realtime_matcher.reset()
         self.current_highlight_index = -1
+        self._pending_speech_index = None
         self.window.highlight_word(-1)
 
     def _on_recognition_result(self, result: RecognitionResult):
@@ -518,11 +525,6 @@ class TeleprompterController(QObject):
         # window instead of treating every callback as a new-word delta.
         now = time.monotonic()
         debounce_sec = (self.settings.speech_debounce_ms or 300) / 1000.0
-        
-        # Instant match bypasses debounce
-        if not self.settings.speech_instant_match:
-            if now - self._last_speech_highlight_time < debounce_sec:
-                return
 
         if not hasattr(self, "realtime_matcher"):
             # Compatibility for lightweight controller tests and extensions
@@ -550,8 +552,19 @@ class TeleprompterController(QObject):
             min_words=self.settings.speech_phrase_match_min or 1,
         )
         if matched is not None and matched >= self.current_highlight_index:
+            self._pending_speech_index = matched
+
+        # Debounce only UI repainting, never matcher state. This preserves
+        # TalkPrompter's streaming behavior while avoiding a flood of Qt
+        # document updates for every partial hypothesis.
+        pending = self._pending_speech_index
+        if pending is not None and (
+            self.settings.speech_instant_match
+            or now - self._last_speech_highlight_time >= debounce_sec
+        ):
+            self._pending_speech_index = None
             self._last_speech_highlight_time = now
-            self._move_highlight(matched, source="speech")
+            self._move_highlight(pending, source="speech")
 
     def _move_highlight(self, index: int, source: str) -> None:
         """Central authoritative dispatcher for all highlight changes."""
@@ -566,6 +579,7 @@ class TeleprompterController(QObject):
         
         if source in ("keys", "manual"):
             # Always allowed
+            self._pending_speech_index = None
             if self.realtime_matcher:
                 self.realtime_matcher.seek(index)
         elif source == "timer":

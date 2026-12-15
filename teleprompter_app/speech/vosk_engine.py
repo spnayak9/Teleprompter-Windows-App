@@ -260,6 +260,17 @@ class VoskSpeechRecognizer(SpeechRecognizer):
                     if result.words:
                         on_result(result)
 
+            # Vosk keeps the final fragment in its decoder until Result() is
+            # requested. Flush it on stop so the last spoken words are not
+            # missing from highlighting or generated subtitles.
+            try:
+                payload = json.loads(recognizer.FinalResult())
+            except Exception:
+                payload = {}
+            result = self._payload_to_result(payload, is_final=True)
+            if result.words:
+                on_result(result)
+
         except Exception as exc:
             logger.exception("Vosk recognition failed")
             if on_error:
