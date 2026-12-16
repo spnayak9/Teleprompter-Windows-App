@@ -570,7 +570,7 @@ class ConfigDialog(QDialog):
         self.speech_grammar = QCheckBox(self.labels.get("grammar_constrained", "Grammar Constrained to Script (Faster)"))
         self.speech_grammar.setToolTip("Restrict recognition to script words when the selected Vosk model supports runtime grammar.")
         self.speech_debounce = QSpinBox()
-        self.speech_debounce.setRange(50, 2000)
+        self.speech_debounce.setRange(0, 2000)
         self.speech_debounce.setSuffix(" ms")
         self.speech_debounce.setToolTip("Delay before accepting a speech update. Lower values respond faster; higher values are steadier.")
         self.speech_window = QSpinBox()

@@ -36,6 +36,7 @@ class AudioStream:
         self._queue: queue.Queue[bytes] = queue.Queue(maxsize=4)
         self._stream = None
         self.last_status: str | None = None
+        self.dropped_chunks = 0
         self.opened_device: OpenedAudioDevice | None = None
 
     def start(self) -> OpenedAudioDevice:
@@ -53,6 +54,7 @@ class AudioStream:
             try:
                 self._queue.put_nowait(bytes(indata))
             except queue.Full:
+                self.dropped_chunks += 1
                 try:
                     self._queue.get_nowait()
                 except queue.Empty:
@@ -92,6 +94,11 @@ class AudioStream:
                 self._queue.get_nowait()
             except queue.Empty:
                 break
+
+    @property
+    def queue_depth(self) -> int:
+        """Current buffered audio chunks, useful for diagnostics and UI status."""
+        return self._queue.qsize()
 
     def _resolve_settings(self, sd):  # noqa: ANN001
         device_index = self._valid_device_index(sd, self.device_index)
@@ -161,8 +168,11 @@ class AudioStream:
         return unique
 
     def _block_size_for(self, sample_rate: int) -> int:
-        target = min(self.block_size, max(320, sample_rate // 20))
-        return max(320, target)
+        # Keep capture buffers near 20 ms, with a 160-sample floor for low
+        # sample-rate devices. Smaller buffers reduce perceived highlight lag
+        # without doing work in the PortAudio callback.
+        target = min(self.block_size, max(160, sample_rate // 20))
+        return max(160, target)
 
     def _host_api_name(self, sd, host_api_index: int) -> str:  # noqa: ANN001
         try:

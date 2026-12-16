@@ -342,16 +342,37 @@ class RealtimeScriptMatcher:
         self.anchor = 0
         self.no_match_count = 0
         self.state = "Idle"
+        self.last_hypothesis: tuple[str, ...] = ()
+        self.hypothesis_repeats = 0
+        self.provisional_match: int | None = None
+        self.provisional_confidence: float | None = None
+        self.provisional_score: float | None = None
+        self.last_match_confidence: float | None = None
+        self.last_match_score: float | None = None
 
     def reset(self) -> None:
         self.anchor = 0
         self.no_match_count = 0
         self.state = "Idle"
+        self.last_hypothesis = ()
+        self.hypothesis_repeats = 0
+        self.provisional_match = None
+        self.provisional_confidence = None
+        self.provisional_score = None
+        self.last_match_confidence = None
+        self.last_match_score = None
 
     def seek(self, token_index: int) -> None:
         self.anchor = max(0, min(len(self.tokens), token_index + 1))
         self.no_match_count = 0
         self.state = "Idle"
+        self.last_hypothesis = ()
+        self.hypothesis_repeats = 0
+        self.provisional_match = None
+        self.provisional_confidence = None
+        self.provisional_score = None
+        self.last_match_confidence = None
+        self.last_match_score = None
 
     def process(
         self,
@@ -364,50 +385,121 @@ class RealtimeScriptMatcher:
         lost_threshold: int = 8,
         min_words: int = 1,
     ) -> int | None:
-        words: list[str] = []
+        words: list[tuple[str, float | None]] = []
         for item in spoken_words:
             raw = item.word if isinstance(item, RecognizedWord) else str(item)
             normalized = normalize_word(raw)
             if normalized and normalized not in FILLER_WORDS:
-                words.append(normalized)
+                confidence = item.confidence if isinstance(item, RecognizedWord) else None
+                words.append((normalized, confidence))
         if not words or not self.tokens:
             return None
 
+        hypothesis = tuple(word for word, _confidence in words)
+        if hypothesis == self.last_hypothesis:
+            # Vosk repeatedly emits the same partial while the speaker is
+            # holding a syllable. Do not repaint it or run fuzzy matching; a
+            # long unchanged hypothesis is still allowed to enter Lost state
+            # so a disconnected/stalled recognizer can be reacquired.
+            self.hypothesis_repeats += 1
+            if self.provisional_match is not None:
+                matched = self.provisional_match
+                self.anchor = matched + 1
+                self.provisional_match = None
+                self.last_match_confidence = self.provisional_confidence
+                self.last_match_score = self.provisional_score
+                self.provisional_confidence = None
+                self.provisional_score = None
+                self.no_match_count = 0
+                self.state = "Tracking"
+                return matched
+            self.no_match_count += 1
+            self.state = "Lost" if self.no_match_count >= 8 else "Paused"
+            return None
+        self.last_hypothesis = hypothesis
+        self.hypothesis_repeats = 0
+
         tail = words[-min(12, len(words)):]
+        tail_words = [word for word, _confidence in tail]
         exact_next = (
-            len(tail) == 1
+            len(tail_words) == 1
             and self.anchor < len(self.tokens)
-            and tail[0] == self.tokens[self.anchor].normalized
+            and tail_words[0] == self.tokens[self.anchor].normalized
         )
-        if len(tail) < min_words and not exact_next:
+        if len(tail_words) < min_words and not exact_next:
             return None
 
-        result = self._search(tail, max(0, self.anchor - len(tail) - back_tolerance),
-                               min(len(self.tokens), self.anchor + len(tail) + forward_window), accept_threshold)
-        if result is not None and result < self.anchor:
+        result = self._search(
+            tail,
+            max(0, self.anchor - len(tail_words) - back_tolerance),
+            min(len(self.tokens), self.anchor + len(tail_words) + forward_window),
+            accept_threshold,
+        )
+        if result is not None and result[0] < self.anchor:
             result = None
         if result is None and self.no_match_count >= lost_threshold:
-            result = self._search(tail, self.anchor,
-                                  min(len(self.tokens), self.anchor + forward_window * 3), reacquire_threshold)
+            result = self._search(
+                tail,
+                self.anchor,
+                min(len(self.tokens), self.anchor + forward_window * 3),
+                reacquire_threshold,
+            )
         if result is not None:
-            self.anchor = result + 1
+            match_index, score, confidence = result
+            # Exact matches are safe to commit immediately. Fuzzy matches are
+            # provisional until the same target is observed again, preventing
+            # a transient Vosk partial from jumping the teleprompter forward.
+            exact = score >= 0.999
+            if not exact and self.provisional_match != match_index:
+                self.provisional_match = match_index
+                self.provisional_confidence = confidence
+                self.provisional_score = score
+                self.state = "Provisional"
+                self.no_match_count = 0
+                return None
+            self.provisional_match = None
+            self.provisional_confidence = None
+            self.provisional_score = None
+            self.anchor = match_index + 1
             self.no_match_count = 0
             self.state = "Tracking"
-            return result
+            self.last_match_confidence = confidence
+            self.last_match_score = score
+            return match_index
 
         self.no_match_count += 1
         self.state = "Lost" if self.no_match_count >= lost_threshold else "Paused"
         return None
 
-    def _search(self, spoken: list[str], start: int, end: int, threshold: float) -> int | None:
+    def _search(
+        self,
+        spoken: list[tuple[str, float | None]],
+        start: int,
+        end: int,
+        threshold: float,
+    ) -> tuple[int, float, float | None] | None:
         best_score = threshold
-        best_end: int | None = None
+        best: tuple[int, float, float | None] | None = None
+        spoken_words = [word for word, _confidence in spoken]
+        confidences = [confidence for _word, confidence in spoken if confidence is not None]
+        average_confidence = sum(confidences) / len(confidences) if confidences else None
         for candidate in range(start, max(start, end)):
-            reference = [token.normalized for token in self.tokens[candidate:candidate + len(spoken)]]
+            reference = [token.normalized for token in self.tokens[candidate:candidate + len(spoken_words)]]
             if not reference:
                 continue
-            score = SequenceMatcher(None, spoken, reference).ratio()
+            if len(spoken_words) == 1 and len(reference) == 1:
+                score = SequenceMatcher(None, spoken_words[0], reference[0]).ratio()
+            else:
+                score = SequenceMatcher(None, spoken_words, reference).ratio()
+            # Confidence should refine fuzzy acceptance, not penalize exact
+            # words enough to make a clear utterance disappear.
+            if average_confidence is not None and score < 0.999:
+                score *= 0.85 + (0.15 * max(0.0, min(1.0, average_confidence)))
+            if score < threshold:
+                continue
+            if average_confidence is not None and average_confidence < 0.30 and score < 0.999:
+                continue
             if score > best_score:
                 best_score = score
-                best_end = candidate + len(reference) - 1
-        return best_end
+                best = (candidate + len(reference) - 1, score, average_confidence)
+        return best

@@ -270,6 +270,11 @@ class VoskSpeechRecognizer(SpeechRecognizer):
             result = self._payload_to_result(payload, is_final=True)
             if result.words:
                 on_result(result)
+            if on_status and self._stream is not None and self._stream.dropped_chunks:
+                on_status(
+                    f"Audio overload: {self._stream.dropped_chunks} capture chunks were dropped; "
+                    "reduce microphone sample rate or model workload."
+                )
 
         except Exception as exc:
             logger.exception("Vosk recognition failed")

@@ -24,6 +24,18 @@ class RealtimeMatcherTests(unittest.TestCase):
             matcher.process(["noise"])
         self.assertEqual(matcher.process(["four", "five"], forward_window=2), 4)
 
+    def test_duplicate_partial_does_not_repaint_or_advance(self):
+        matcher = RealtimeScriptMatcher([token(0, "hello"), token(1, "world")])
+        self.assertEqual(matcher.process([RecognizedWord("hello", confidence=0.95)]), 0)
+        for _ in range(3):
+            self.assertIsNone(matcher.process([RecognizedWord("hello", confidence=0.95)]))
+        self.assertEqual(matcher.anchor, 1)
+
+    def test_low_confidence_fuzzy_match_requires_stability(self):
+        matcher = RealtimeScriptMatcher([token(0, "hello"), token(1, "world")])
+        self.assertIsNone(matcher.process([RecognizedWord("hullo", confidence=0.8)]))
+        self.assertEqual(matcher.process([RecognizedWord("hullo", confidence=0.8)]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

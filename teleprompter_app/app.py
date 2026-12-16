@@ -524,7 +524,9 @@ class TeleprompterController(QObject):
         # current utterance, so match its tail against an anchored script
         # window instead of treating every callback as a new-word delta.
         now = time.monotonic()
-        debounce_sec = (self.settings.speech_debounce_ms or 300) / 1000.0
+        # Keep the visual debounce short. Recognition and matching continue
+        # independently; a long repaint delay is perceived as speech lag.
+        debounce_sec = max(0, self.settings.speech_debounce_ms or 30) / 1000.0
 
         if not hasattr(self, "realtime_matcher"):
             # Compatibility for lightweight controller tests and extensions
@@ -560,6 +562,7 @@ class TeleprompterController(QObject):
         pending = self._pending_speech_index
         if pending is not None and (
             self.settings.speech_instant_match
+            or result.is_final
             or now - self._last_speech_highlight_time >= debounce_sec
         ):
             self._pending_speech_index = None
