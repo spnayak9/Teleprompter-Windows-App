@@ -199,16 +199,30 @@ class FFmpegProcessWorker(QObject):
                 pass
 
     @Slot()
-    def stop(self) -> None:
-        self._stop_requested = True
+    def request_stop(self) -> None:
+        """Ask FFmpeg to finish without blocking the GUI thread.
 
+        Audio and video are separate FFmpeg processes.  Sending the stop
+        request to both before waiting keeps their end timestamps aligned;
+        waiting for one process first used to leave the other running for
+        several seconds and produced drifting A/V durations.
+        """
+        self._stop_requested = True
         if self.process is None or self.process.poll() is not None:
             return
-
         try:
             if self.process.stdin:
                 self.process.stdin.write(b"q\n")
                 self.process.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+
+    @Slot()
+    def stop(self) -> None:
+        self.request_stop()
+        if self.process is None or self.process.poll() is not None:
+            return
+        try:
             self.process.wait(timeout=8)
         except Exception:
             self.process.terminate()
@@ -278,6 +292,11 @@ class FFmpegProcessController(QObject):
             self.thread.wait(timeout_ms)
 
         self._cleanup()
+
+    def request_stop(self) -> None:
+        """Request process shutdown without waiting for it."""
+        if self.worker:
+            self.worker.request_stop()
 
     def _cleanup(self) -> None:
         self.worker = None

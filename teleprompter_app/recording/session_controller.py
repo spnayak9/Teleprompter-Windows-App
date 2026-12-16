@@ -167,11 +167,15 @@ class RecordingSessionController(QObject):
         return spec
 
     def stop(self) -> None:
-        if self.video_process:
-            self.video_process.stop_and_wait()
-
-        if self.audio_process:
-            self.audio_process.stop_and_wait()
+        # Request both processes to stop first, then wait.  Stopping video
+        # synchronously before requesting audio allowed the audio process to
+        # continue capturing, which made the FLAC longer than the video and
+        # shifted subtitles relative to the media timeline.
+        processes = [p for p in (self.video_process, self.audio_process) if p]
+        for process in processes:
+            process.request_stop()
+        for process in processes:
+            process.stop_and_wait()
 
         self.video_process = None
         self.audio_process = None

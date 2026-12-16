@@ -1048,7 +1048,13 @@ class TeleprompterController(QObject):
             if self.subtitle_generator:
                 try:
                     self.highlighter_timer.stop()
-                    duration = time.time() - self.recording_started_at if self.recording_started_at else None
+                    # recording_started_at is monotonic; mixing it with wall
+                    # clock time produced an invalid subtitle duration.
+                    duration = (
+                        time.monotonic() - self.recording_started_at
+                        if self.recording_started_at is not None
+                        else None
+                    )
                     # Write both SRT versions simultaneously using captured timeline
                     self.subtitle_generator.write_all(
                         self.current_recording_paths.subtitle_path,
@@ -1218,7 +1224,11 @@ class TeleprompterController(QObject):
                 # If shutdown happens during recording, we still try to save what we can
                 if self.current_recording_paths:
                     self.highlighter_timer.stop()
-                    duration = time.time() - self.recording_started_at if self.recording_started_at else None
+                    duration = (
+                        time.monotonic() - self.recording_started_at
+                        if self.recording_started_at is not None
+                        else None
+                    )
                     self.subtitle_generator.write_all(
                         self.current_recording_paths.subtitle_path,
                         timeline=self.subtitle_timeline,
