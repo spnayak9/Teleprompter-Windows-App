@@ -144,6 +144,27 @@ class SubtitlePresetTests(unittest.TestCase):
             self.assertEqual(ConfigManager(settings_path).load().speech_sample_rate, 44100)
             dialog.close()
 
+    def test_realtime_presets_are_available_only_in_subtitle_selector(self):
+        with TemporaryDirectory() as directory:
+            dialog = self._dialog(directory)
+            subtitle_ids = {
+                dialog.subtitle_preset.itemData(i)
+                for i in range(dialog.subtitle_preset.count())
+            }
+            recognition_ids = {
+                dialog.speech_preset.itemData(i)
+                for i in range(dialog.speech_preset.count())
+            }
+            for preset_id in (
+                "script_locked_vosk",
+                "live_partial_follow",
+                "pause_stable_tracking",
+                "reacquire_after_skip",
+            ):
+                self.assertIn(preset_id, subtitle_ids)
+                self.assertNotIn(preset_id, recognition_ids)
+            dialog.close()
+
 
 if __name__ == "__main__":
     unittest.main()

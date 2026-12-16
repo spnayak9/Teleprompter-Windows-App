@@ -231,6 +231,62 @@ SUBTITLE_PRESETS = {
         "speech_phrase_match_min": 2,
         "speech_lookahead": 15,
     },
+    "script_locked_vosk": {
+        "label": "Script-Locked Vosk",
+        "label_key": "subtitle_script_locked_vosk",
+        "description": "Constrains Vosk to the script vocabulary for fast, deterministic real-time highlighting.",
+        "description_key": "subtitle_script_locked_vosk_description",
+        "subtitle_source": "script", "subtitle_mode": "word",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH_ASSISTED,
+        "speech_partial_matching": True, "speech_grammar_enabled": True,
+        "speech_debounce_ms": 75, "speech_window_size": 6, "speech_fuzzy_threshold": 1,
+        "speech_preset": "turbo", "speech_language": "en-in", "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh]", "speech_block_size": 128,
+        "speech_instant_match": True, "speech_beam": 3.0, "speech_max_active": 1000,
+        "speech_phrase_match_min": 1, "speech_lookahead": 12,
+    },
+    "live_partial_follow": {
+        "label": "Live Partial Follow",
+        "label_key": "subtitle_live_partial_follow",
+        "description": "Prioritizes the newest partial hypothesis for the smallest perceived speech-to-highlight delay.",
+        "description_key": "subtitle_live_partial_follow_description",
+        "subtitle_source": "script", "subtitle_mode": "word",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH_ASSISTED,
+        "speech_partial_matching": True, "speech_grammar_enabled": True,
+        "speech_debounce_ms": 50, "speech_window_size": 8, "speech_fuzzy_threshold": 1,
+        "speech_preset": "turbo", "speech_language": "en-us", "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh]", "speech_block_size": 128,
+        "speech_instant_match": True, "speech_beam": 8.0, "speech_max_active": 3000,
+        "speech_phrase_match_min": 1, "speech_lookahead": 40,
+    },
+    "pause_stable_tracking": {
+        "label": "Pause-Stable Tracking",
+        "label_key": "subtitle_pause_stable_tracking",
+        "description": "Holds briefly at pauses to avoid false advances while retaining a broad search window.",
+        "description_key": "subtitle_pause_stable_tracking_description",
+        "subtitle_source": "script", "subtitle_mode": "both",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH_ASSISTED,
+        "speech_partial_matching": True, "speech_grammar_enabled": True,
+        "speech_debounce_ms": 300, "speech_window_size": 15, "speech_fuzzy_threshold": 2,
+        "speech_preset": "balanced", "speech_language": "en-us", "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh]", "speech_block_size": 256,
+        "speech_instant_match": False, "speech_beam": 13.0, "speech_max_active": 7000,
+        "speech_phrase_match_min": 2, "speech_lookahead": 20,
+    },
+    "reacquire_after_skip": {
+        "label": "Reacquire After Skip",
+        "label_key": "subtitle_reacquire_after_skip",
+        "description": "Uses a wide look-ahead range to recover after missed, skipped, or reordered words.",
+        "description_key": "subtitle_reacquire_after_skip_description",
+        "subtitle_source": "script", "subtitle_mode": "both",
+        "subtitle_timing_mode": SubtitleTimingMode.SPEECH,
+        "speech_partial_matching": True, "speech_grammar_enabled": True,
+        "speech_debounce_ms": 200, "speech_window_size": 30, "speech_fuzzy_threshold": 3,
+        "speech_preset": "stable", "speech_language": "en-us", "speech_model_type": "small",
+        "speech_filler_words": "[um], [uh]", "speech_block_size": 256,
+        "speech_instant_match": False, "speech_beam": 18.0, "speech_max_active": 10000,
+        "speech_phrase_match_min": 2, "speech_lookahead": 60,
+    },
     "custom": {
         "label": "Custom",
         "description": "Manual subtitle and recognition settings.",
@@ -241,10 +297,6 @@ RECOGNITION_PRESETS = (
     ("balanced", "recognition_balanced", "recognition_balanced_description"),
     ("turbo", "recognition_turbo", "recognition_turbo_description"),
     ("stable", "recognition_stable", "recognition_stable_description"),
-    ("script_locked_vosk", "recognition_script_locked_vosk", "recognition_script_locked_vosk_description"),
-    ("live_partial_follow", "recognition_live_partial_follow", "recognition_live_partial_follow_description"),
-    ("pause_stable_tracking", "recognition_pause_stable_tracking", "recognition_pause_stable_tracking_description"),
-    ("reacquire_after_skip", "recognition_reacquire_after_skip", "recognition_reacquire_after_skip_description"),
     ("custom", "recognition_custom", "recognition_custom_description"),
 )
 
@@ -535,7 +587,8 @@ class ConfigDialog(QDialog):
 
         self.subtitle_preset = QComboBox()
         for key, preset in SUBTITLE_PRESETS.items():
-            self.subtitle_preset.addItem(preset["label"], key)
+            label = self.labels.get(preset.get("label_key", ""), preset["label"])
+            self.subtitle_preset.addItem(label, key)
         self.subtitle_preset_description = QLabel()
         self.subtitle_preset_description.setWordWrap(True)
         self.subtitle_preset_description.setStyleSheet("color: #666; font-size: 11px;")
@@ -700,7 +753,8 @@ class ConfigDialog(QDialog):
     def _on_subtitle_preset_changed(self, _index: int = -1) -> None:
         key = str(self.subtitle_preset.currentData() or "custom")
         preset = SUBTITLE_PRESETS.get(key, SUBTITLE_PRESETS["custom"])
-        self.subtitle_preset_description.setText(str(preset["description"]))
+        description = self.labels.get(preset.get("description_key", ""), preset["description"])
+        self.subtitle_preset_description.setText(str(description))
         if key == "custom" or self._loading_settings:
             return
 
@@ -759,7 +813,10 @@ class ConfigDialog(QDialog):
         if custom_index >= 0 and self.subtitle_preset.currentIndex() != custom_index:
             with QSignalBlocker(self.subtitle_preset):
                 self.subtitle_preset.setCurrentIndex(custom_index)
-            self.subtitle_preset_description.setText(SUBTITLE_PRESETS["custom"]["description"])
+            custom = SUBTITLE_PRESETS["custom"]
+            self.subtitle_preset_description.setText(
+                self.labels.get(custom.get("description_key", ""), custom["description"])
+            )
 
     def _on_subtitle_timing_changed(self) -> None:
         mode = self.subtitle_timing_mode.currentData()

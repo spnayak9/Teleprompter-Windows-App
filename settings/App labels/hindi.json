@@ -44,4 +44,12 @@
   "recognition_pause_stable_tracking": "विराम-स्थिर ट्रैकिंग", "recognition_pause_stable_tracking_description": "विराम पर थोड़ी देर रुककर बड़ा खोज क्षेत्र बनाए रखता है।",
   "recognition_reacquire_after_skip": "स्किप के बाद पुनः पकड़", "recognition_reacquire_after_skip_description": "छूटे शब्दों के बाद विस्तृत look-ahead से मिलान पुनः प्राप्त करता है।",
   "recognition_custom": "कस्टम", "recognition_custom_description": "मैन्युअल पहचान सेटिंग्स।"
+  ,"subtitle_script_locked_vosk": "Script-Locked Vosk (Hindi)",
+  "subtitle_script_locked_vosk_description": "Vosk को स्क्रिप्ट शब्दावली तक सीमित करके तेज़ रीयल-टाइम हाइलाइटिंग।",
+  "subtitle_live_partial_follow": "लाइव आंशिक अनुसरण",
+  "subtitle_live_partial_follow_description": "नवीनतम आंशिक परिणाम से भाषण और हाइलाइट के बीच देरी घटाएँ।",
+  "subtitle_pause_stable_tracking": "विराम-स्थिर ट्रैकिंग",
+  "subtitle_pause_stable_tracking_description": "गलत आगे बढ़ने से बचने के लिए विराम पर स्थिर रहता है।",
+  "subtitle_reacquire_after_skip": "स्किप के बाद पुनः पकड़",
+  "subtitle_reacquire_after_skip_description": "छूटे शब्दों के बाद विस्तृत खोज क्षेत्र से मिलान पुनः प्राप्त करता है।"
 }

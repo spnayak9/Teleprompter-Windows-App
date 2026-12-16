@@ -57,5 +57,9 @@
   "recognition_live_partial_follow": "Live Partial Follow", "recognition_live_partial_follow_description": "Advances from partial hypotheses with minimal debounce for live speech.",
   "recognition_pause_stable_tracking": "Pause-Stable Tracking", "recognition_pause_stable_tracking_description": "Waits briefly at pauses while preserving a generous search window.",
   "recognition_reacquire_after_skip": "Reacquire After Skip", "recognition_reacquire_after_skip_description": "Uses a wide look-ahead window to recover after missed or skipped words.",
+  "subtitle_script_locked_vosk": "Script-Locked Vosk", "subtitle_script_locked_vosk_description": "Constrains Vosk to the script vocabulary for fast, deterministic real-time highlighting.",
+  "subtitle_live_partial_follow": "Live Partial Follow", "subtitle_live_partial_follow_description": "Prioritizes the newest partial hypothesis for the smallest perceived speech-to-highlight delay.",
+  "subtitle_pause_stable_tracking": "Pause-Stable Tracking", "subtitle_pause_stable_tracking_description": "Holds briefly at pauses to avoid false advances while retaining a broad search window.",
+  "subtitle_reacquire_after_skip": "Reacquire After Skip", "subtitle_reacquire_after_skip_description": "Uses a wide look-ahead range to recover after missed, skipped, or reordered words.",
   "recognition_custom": "Custom", "recognition_custom_description": "Manual recognition settings."
 }

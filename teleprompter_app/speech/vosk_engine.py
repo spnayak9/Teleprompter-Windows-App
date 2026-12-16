@@ -6,12 +6,14 @@ import os
 os.environ["VOSK_LOG_LEVEL"] = "-1"
 
 import audioop
+import gc
 import json
 import logging
 import re
 import time
+from collections import deque
 from pathlib import Path
-from threading import Event, Lock, Thread
+from threading import Condition, Event, Lock, Thread
 
 from teleprompter_app.audio.audio_stream import AudioStream
 from teleprompter_app.speech.recognizer import (
@@ -34,6 +36,69 @@ _SAMPLE_FREQUENCY_PATTERN = re.compile(
 _MODEL_CACHE_LOCK = Lock()
 _CACHED_MODEL_PATH: Path | None = None
 _CACHED_MODEL = None
+
+
+class _ResultDispatcher:
+    """Deliver recognition results without letting stale partials build up.
+
+    Vosk runs on the capture thread.  A bounded queue and a single ordered
+    dispatcher keep callback/UI work off that hot loop; partial hypotheses are
+    coalesced so only the newest one is rendered.
+    """
+
+    def __init__(self, callback: ResultCallback, max_pending: int = 4) -> None:
+        self._callback = callback
+        self._max_pending = max(2, max_pending)
+        self._pending: deque[RecognitionResult] = deque()
+        self._condition = Condition()
+        self._closing = False
+        self.dropped_partials = 0
+        self._thread = Thread(target=self._run, name="SpeechResultDispatcher", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def submit(self, result: RecognitionResult) -> None:
+        with self._condition:
+            if self._closing:
+                return
+            if not result.is_final:
+                # Replace the newest queued partial rather than delaying it.
+                if self._pending and not self._pending[-1].is_final:
+                    self._pending[-1] = result
+                    self.dropped_partials += 1
+                else:
+                    self._pending.append(result)
+            else:
+                # Final results are never discarded; remove stale partials to
+                # make room and preserve the utterance boundary.
+                self._pending = deque(item for item in self._pending if item.is_final)
+                self._pending.append(result)
+            while len(self._pending) > self._max_pending:
+                item = self._pending.popleft()
+                if not item.is_final:
+                    self.dropped_partials += 1
+            self._condition.notify()
+
+    def close(self) -> None:
+        with self._condition:
+            self._closing = True
+            self._condition.notify_all()
+        if self._thread.is_alive():
+            self._thread.join(timeout=1.0)
+
+    def _run(self) -> None:
+        while True:
+            with self._condition:
+                while not self._pending and not self._closing:
+                    self._condition.wait(timeout=0.25)
+                if not self._pending and self._closing:
+                    return
+                result = self._pending.popleft()
+            try:
+                self._callback(result)
+            except Exception:
+                logger.exception("Speech result callback failed")
 
 try:
     from vosk import SetLogLevel
@@ -136,6 +201,7 @@ class VoskSpeechRecognizer(SpeechRecognizer):
         self._stream: AudioStream | None = None
         self._running = False
         self.audio_started_at: float | None = None
+        self._result_dispatcher: _ResultDispatcher | None = None
 
     @property
     def is_running(self) -> bool:
@@ -152,9 +218,11 @@ class VoskSpeechRecognizer(SpeechRecognizer):
 
         self._stop_event.clear()
         self._running = True
+        self._result_dispatcher = _ResultDispatcher(on_result)
+        self._result_dispatcher.start()
         self._thread = Thread(
             target=self._run,
-            args=(on_result, on_status, on_error),
+            args=(on_status, on_error),
             name="VoskRecognitionThread",
             daemon=True,
         )
@@ -170,10 +238,11 @@ class VoskSpeechRecognizer(SpeechRecognizer):
         self._thread = None
         self._running = False
         self.audio_started_at = None
+        # Release temporary decoder/audio buffers promptly after a session.
+        gc.collect()
 
     def _run(
         self,
-        on_result: ResultCallback,
         on_status: StatusCallback | None,
         on_error: ErrorCallback | None,
     ) -> None:
@@ -253,12 +322,12 @@ class VoskSpeechRecognizer(SpeechRecognizer):
                     # its stateful matcher. Do the same so partial revisions
                     # can correct earlier words instead of being lost.
                     if result.words:
-                        on_result(result)
+                        self._publish_result(result)
                 else:
                     payload = json.loads(recognizer.PartialResult())
                     result = self._payload_to_result(payload, is_final=False)
                     if result.words:
-                        on_result(result)
+                        self._publish_result(result)
 
             # Vosk keeps the final fragment in its decoder until Result() is
             # requested. Flush it on stop so the last spoken words are not
@@ -269,7 +338,7 @@ class VoskSpeechRecognizer(SpeechRecognizer):
                 payload = {}
             result = self._payload_to_result(payload, is_final=True)
             if result.words:
-                on_result(result)
+                self._publish_result(result)
             if on_status and self._stream is not None and self._stream.dropped_chunks:
                 on_status(
                     f"Audio overload: {self._stream.dropped_chunks} capture chunks were dropped; "
@@ -286,8 +355,21 @@ class VoskSpeechRecognizer(SpeechRecognizer):
                 self._stream = None
             self._running = False
             self.audio_started_at = None
+            dispatcher = self._result_dispatcher
+            self._result_dispatcher = None
+            if dispatcher is not None:
+                if dispatcher.dropped_partials and on_status:
+                    on_status(
+                        f"Speech updates coalesced: {dispatcher.dropped_partials} stale partials skipped."
+                    )
+                dispatcher.close()
             if on_status and not self._stop_event.is_set():
                 on_status("Recognition stopped")
+
+    def _publish_result(self, result: RecognitionResult) -> None:
+        dispatcher = self._result_dispatcher
+        if dispatcher is not None:
+            dispatcher.submit(result)
 
     def _payload_to_result(self, payload: dict, is_final: bool) -> RecognitionResult:
         text = payload.get("text") or payload.get("partial") or ""
