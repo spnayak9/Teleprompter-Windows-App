@@ -21,6 +21,8 @@ from teleprompter_app.ui.backend_selection_dialog import (
 from teleprompter_app.utils.config import ConfigManager
 from teleprompter_app.utils.logger import configure_logging, shutdown_logging
 from teleprompter_app.utils.app_resources import load_discovery_preferences, save_discovery_preferences
+from teleprompter_app.project_store import ProjectStore
+from teleprompter_app.ui.project_browser import ProjectBrowserDialog
 
 
 def main() -> int:
@@ -82,6 +84,16 @@ def main() -> int:
         if switch_backend:
             continue
         break
+
+    # Device discovery must complete before the project browser is shown, so
+    # the user never opens a project against an uninitialized device backend.
+    projects = ProjectBrowserDialog(ProjectStore(), settings, config)
+    if projects.exec() != QDialog.Accepted or not projects.selected_project_path:
+        manager.shutdown()
+        shutdown_logging()
+        return 0
+    settings = settings.updated({"output_dir": projects.selected_project_path})
+    config.save(settings)
     controller = TeleprompterController(qt_app, manager, profile)
     controller.show()
     manager.start_monitoring()

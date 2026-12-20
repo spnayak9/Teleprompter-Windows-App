@@ -28,6 +28,7 @@ from teleprompter_app.recording.script_subtitle_generator import ScriptSubtitleG
 from teleprompter_app.recording.subtitle_timeline import SubtitleTimeline
 from teleprompter_app.utils.config import AppSettings, ConfigManager, SubtitleTimingMode
 from teleprompter_app.recording.media_probe import media_description, probe_media, write_ffprobe_json
+from teleprompter_app.recording.manifest import append_recording_manifest
 from teleprompter_app.recording.ffmpeg_commands import bounded_preview_size
 from teleprompter_app.system_probe import probe_recording_capabilities
 from teleprompter_app.utils.media_tools import resolve_media_tool
@@ -1131,6 +1132,25 @@ class TeleprompterController(QObject):
             for path in generated_subtitle_paths:
                 if path.exists():
                     summary += f"- {path.name} — subtitles (SRT, {path.stat().st_size / 1024:.1f} KB)\n"
+
+        if self.current_recording_paths:
+            try:
+                manifest_files = [
+                    self.current_recording_paths.video_path,
+                    self.current_recording_paths.audio_path,
+                    *generated_subtitle_paths,
+                ]
+                manifest = append_recording_manifest(
+                    self.current_recording_paths.root,
+                    self.current_recording_paths.session_id,
+                    manifest_files,
+                    mode=normalize_recording_mode(self.settings.recording_mode),
+                    duration_seconds=recording_duration,
+                    return_code=return_code,
+                )
+                logger.info("Recording manifest updated: %s", manifest)
+            except OSError:
+                logger.exception("Could not update project recording manifest")
 
         if return_code is None or return_code == 0:
             self.window.set_status("Recording saved successfully.")
