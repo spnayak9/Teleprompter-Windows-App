@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Slot, Signal
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox
 
 from teleprompter_app.utils.config import ConfigManager, AppSettings
 from teleprompter_app.ui.main_window import MainWindow
@@ -32,6 +32,8 @@ from teleprompter_app.recording.manifest import append_recording_manifest
 from teleprompter_app.recording.ffmpeg_commands import bounded_preview_size
 from teleprompter_app.system_probe import probe_recording_capabilities
 from teleprompter_app.utils.media_tools import resolve_media_tool
+from teleprompter_app.project_store import ProjectStore
+from teleprompter_app.ui.project_browser import ProjectBrowserDialog
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +132,7 @@ class TeleprompterController(QObject):
         # UI -> Controller
         self.window.script_file_selected.connect(self.load_script)
         self.window.script_pasted.connect(self.on_script_pasted)
+        self.window.projects_requested.connect(self._open_project_browser)
         self.window.start_requested.connect(self.start_listening)
         self.window.stop_requested.connect(self.stop_listening)
         self.window.rewind_requested.connect(self.rewind_script)
@@ -235,6 +238,15 @@ class TeleprompterController(QObject):
         directory = self.window.choose_project_folder(self.settings.output_dir)
         if directory:
             self.apply_settings({"output_dir": directory})
+
+    def _open_project_browser(self) -> None:
+        """Switch projects without restarting the discovered device backend."""
+        dialog = ProjectBrowserDialog(
+            ProjectStore(), self.settings, self.settings_manager, self.window
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.selected_project_path:
+            self.apply_settings({"output_dir": dialog.selected_project_path})
+            self.window.set_project_name(dialog.selected_project_path)
 
     def _update_preview_state(self):
         """Apply current preview mode from settings."""

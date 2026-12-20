@@ -1,5 +1,6 @@
 {
   "application_title": "रीयल-टाइम वाक् हाइलाइटिंग वाला एआई टेलीप्रॉम्प्टर",
+  "go_to_projects": "प्रोजेक्ट पर जाएं",
   "view_settings": "सेटिंग देखें", "open_script": "स्क्रिप्ट खोलें", "edit_script": "स्क्रिप्ट संपादित / पेस्ट करें",
   "configure": "कॉन्फ़िगर करें", "app_settings": "ऐप सेटिंग", "start": "शुरू", "stop": "रोकें", "rewind": "पीछे करें",
   "select_discovery_method": "डिवाइस खोज विधि चुनें", "discovery_prompt": "कैमरा और माइक्रोफ़ोन खोजने का तरीका चुनें।",

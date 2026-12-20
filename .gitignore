@@ -3,5 +3,6 @@ __pycache__/
 /Driver/
 /logs/
 /settings/user settings/
+/settings/project settings/
 /native/build*/
 full_system_profile.txt

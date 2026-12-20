@@ -176,18 +176,6 @@ class SettingsPanel(QWidget):
         audio_form.addRow(self.labels.get("vosk_preset", "Vosk preset"), self.model_preset)
         audio_form.addRow(self.labels.get("vosk_model_path", "Vosk model path"), model_row)
 
-        # Project group
-        project_group = QGroupBox(self.labels.get("project", "Project"))
-        project_form = QFormLayout(project_group)
-        self.recording_dir = QLineEdit()
-        self.recording_dir.setReadOnly(True)
-        self.recording_dir.setPlaceholderText("Choose project folder before recording")
-        self.select_recording_dir = QPushButton(self.labels.get("select", "Select"))
-        recording_dir_row = QHBoxLayout()
-        recording_dir_row.addWidget(self.recording_dir, 1)
-        recording_dir_row.addWidget(self.select_recording_dir)
-        project_form.addRow(self.labels.get("directory", "Directory"), recording_dir_row)
-
         controls = QGroupBox(self.labels.get("session", "Session"))
         controls_layout = QHBoxLayout(controls)
         self.start_button = QPushButton(self.labels.get("start_listening", "Start Listening"))
@@ -198,7 +186,6 @@ class SettingsPanel(QWidget):
 
         root.addWidget(text_group)
         root.addWidget(render_group)
-        root.addWidget(project_group)
         root.addWidget(input_group)
         root.addWidget(audio_group)
         root.addWidget(controls)
@@ -224,7 +211,6 @@ class SettingsPanel(QWidget):
         self.refresh_mics.clicked.connect(lambda _checked=False: self.refresh_microphones_requested.emit())
         self.start_button.clicked.connect(lambda _checked=False: self.start_requested.emit())
         self.stop_button.clicked.connect(lambda _checked=False: self.stop_requested.emit())
-        self.select_recording_dir.clicked.connect(lambda _checked=False: self.select_recording_dir_requested.emit())
         self.microphone.setToolTip("Select the microphone used for live speech highlighting.")
         self.speech_sample_rate.setToolTip("Capture rate for the selected highlighter microphone. Prefer the model rate shown below when the device supports it.")
         self.model_path.setToolTip("Folder containing the Vosk model. The model profile below is read from this folder.")
@@ -243,7 +229,6 @@ class SettingsPanel(QWidget):
         self.model_path.setText(settings.vosk_model_path)
         self._update_model_profile(settings.vosk_model_path)
         self._select_model_preset_for_path(settings.vosk_model_path)
-        self.recording_dir.setText(settings.output_dir)
         self._set_button_color(self.text_color_button, settings.text_color, "Text color")
         self._set_button_color(self.highlight_color_button, settings.highlight_color, "Highlight color")
 
@@ -350,26 +335,15 @@ class SettingsPanel(QWidget):
         self.stop_button.setEnabled(listening)
 
     def set_recording(self, recording: bool, status: str = "") -> None:
-        # disable selection while recording
-        try:
-            self.select_recording_dir.setEnabled(not recording)
-        except Exception:
-            pass
-        if status:
-            # update tooltip with status
-            try:
-                self.select_recording_dir.setToolTip(status)
-            except Exception:
-                pass
+        # Project selection is handled before the main window opens.
+        # Keep this method for controller compatibility.
+        del recording, status
 
     def set_recording_status(self, status: str) -> None:
-        try:
-            self.select_recording_dir.setToolTip(status)
-        except Exception:
-            pass
+        del status
 
     def set_recording_directory(self, directory: str) -> None:
-        self.recording_dir.setText(directory)
+        self.settings = self.settings.updated({"output_dir": directory})
         self._emit_settings()
 
     def current_input_mode(self) -> str:
@@ -399,7 +373,7 @@ class SettingsPanel(QWidget):
                 "highlight_microphone_index": int(microphone_index) if microphone_index is not None else -1,
                 "speech_sample_rate": int(speech_sample_rate) if speech_sample_rate and speech_sample_rate > 0 else self.settings.speech_sample_rate,
                 "vosk_model_path": self.model_path.text().strip(),
-                "output_dir": self.recording_dir.text().strip(),
+                "output_dir": self.settings.output_dir,
             }
         )
 

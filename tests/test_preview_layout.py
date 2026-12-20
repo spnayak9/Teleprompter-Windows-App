@@ -142,7 +142,7 @@ class PreviewLayoutTests(unittest.TestCase):
 
         self.assertEqual(
             [action.text() for action in actions[:4]],
-            ["Open Script", "Edit Script / Paste", "View Settings", "Configure"],
+            ["Go to Projects", "Open Script", "Edit Script / Paste", "View Settings"],
         )
         self.assertIsNone(window.menuWidget())
         self.assertEqual(len(window.findChildren(QToolBar)), 2)

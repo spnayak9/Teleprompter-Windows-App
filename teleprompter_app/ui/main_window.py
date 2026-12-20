@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
@@ -57,6 +58,7 @@ class MainWindow(QMainWindow):
     # can update its system_profile with the latest verification state.
     profile_updated = Signal(object)  # carries the updated SystemProfile
     script_pasted = Signal(str)
+    projects_requested = Signal()
     
     # Manual navigation for subtitles
     next_word_requested = Signal()
@@ -70,7 +72,7 @@ class MainWindow(QMainWindow):
         self.system_profile = system_profile
         self.labels = load_labels(getattr(settings, "app_language", "en"))
         self._script_source_text = ""
-        self.setWindowTitle(self.labels.get("application_title", "AI Teleprompter with Real-Time Speech Highlighting"))
+        self.set_project_name(settings.output_dir)
         self._fit_to_available_screen()
 
         self.teleprompter = TeleprompterView(settings)
@@ -122,6 +124,9 @@ class MainWindow(QMainWindow):
         toolbar = self.addToolBar("Controls")
         toolbar.setMovable(False)
 
+        self.projects_action = QAction(self.labels.get("go_to_projects", "Go to Projects"), self)
+        self.projects_action.setShortcut("Ctrl+Shift+P")
+        self.projects_action.triggered.connect(self.projects_requested.emit)
         self.open_action = QAction(self.labels.get("open_script", "Open Script"), self)
         self.open_action.setShortcut(QKeySequence.StandardKey.Open)
         self.start_action = QAction(self.labels.get("start", "Start"), self)
@@ -136,6 +141,7 @@ class MainWindow(QMainWindow):
         self.edit_script_action.setShortcut("Ctrl+E")
         self.edit_script_action.triggered.connect(self._on_edit_script)
 
+        toolbar.addAction(self.projects_action)
         toolbar.addAction(self.open_action)
         toolbar.addAction(self.edit_script_action)
         toolbar.addAction(self.settings_action)
@@ -212,6 +218,12 @@ class MainWindow(QMainWindow):
         self.settings_dock.show()
         self.settings_dock.raise_()
 
+    def set_project_name(self, directory: str | Path) -> None:
+        """Show the active project in the native window title bar."""
+        value = str(directory).strip()
+        name = Path(value).name if value else "No project selected"
+        self.setWindowTitle(f"Project: {name}")
+
     def _on_edit_script(self) -> None:
         dialog = ScriptEditorDialog(self._script_source_text, self)
         dialog.script_updated.connect(self.script_pasted.emit)
@@ -285,6 +297,7 @@ class MainWindow(QMainWindow):
 
     def apply_settings(self, settings: AppSettings) -> None:
         self.settings = settings
+        self.set_project_name(settings.output_dir)
         self.settings_panel.apply_settings(settings)
         self.teleprompter.apply_settings(settings)
         self.main_controls.apply_preview_settings(

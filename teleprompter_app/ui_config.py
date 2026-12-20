@@ -570,9 +570,6 @@ class ConfigDialog(QDialog):
         form = QFormLayout(self.output_tab)
 
         self.container = QComboBox()
-        self.output_dir = QLineEdit()
-        browse = QPushButton(self.labels.get("browse", "Browse"))
-        browse.clicked.connect(self._choose_output_dir)
 
         self.recording_sample_rate = QComboBox()
         self.recording_channels = QComboBox()
@@ -604,8 +601,6 @@ class ConfigDialog(QDialog):
             self.labels.get("video_container", self.labels.get("container", "Video container")),
             self.container,
         )
-        form.addRow(self.labels.get("output_directory", "Output directory"), self.output_dir)
-        form.addRow("", browse)
         form.addRow(self.labels.get("audio_sample_rate", "Audio Sample Rate"), self.recording_sample_rate)
         form.addRow(self.labels.get("audio_channels", "Audio Channels"), self.recording_channels)
         form.addRow(self.labels.get("audio_codec", "Audio Codec"), self.audio_codec)
@@ -1269,7 +1264,6 @@ class ConfigDialog(QDialog):
         self.short_prev_phrase.setText(self.settings.shortcut_prev_phrase)
         
         self._on_subtitle_timing_changed()
-        self.output_dir.setText(self.settings.output_dir)
         # Preset defaults to custom since we're restoring existing settings
         self._set_combo_by_data(self.preset_combo, "custom")
 
@@ -1279,11 +1273,6 @@ class ConfigDialog(QDialog):
             if combo.itemData(i) == value:
                 combo.setCurrentIndex(i)
                 return
-
-    def _choose_output_dir(self) -> None:
-        directory = QFileDialog.getExistingDirectory(self, "Select output directory")
-        if directory:
-            self.output_dir.setText(directory)
 
     def _save(self) -> None:
         current = self.settings
@@ -1376,7 +1365,9 @@ class ConfigDialog(QDialog):
             "recording_channels": self.recording_channels.currentData() or 1,
             "audio_codec": self.audio_codec.currentData() or "flac",
             "recording_bit_depth": self.recording_bit_depth.currentData() or 16,
-            "output_dir": self.output_dir.text().strip(),
+            # The project browser selects the project directory before this
+            # dialog opens; recording configuration must not override it.
+            "output_dir": current.output_dir,
 
             # Subtitles
             "subtitle_preset": self.subtitle_preset.currentData() or "custom",

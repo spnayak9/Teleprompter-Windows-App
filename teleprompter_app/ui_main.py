@@ -255,7 +255,9 @@ class MainToolbarControls(QWidget):
 
         self.mode.setMaximumWidth(190)
         self.background_selector.setMaximumWidth(125)
-        self.preview_res_selector.setMaximumWidth(80)
+        # Keep the complete discovered mode visible (for example, 1280x720).
+        self.preview_res_selector.setMinimumWidth(110)
+        self.preview_res_selector.setMaximumWidth(125)
         self.preview_camera_selector.setMaximumWidth(220)
         self.camera_transform_selector.setMaximumWidth(150)
 
