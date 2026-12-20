@@ -2,5 +2,6 @@ __pycache__/
 /.venv/
 /Driver/
 /logs/
+/settings/user settings/
 /native/build*/
 full_system_profile.txt

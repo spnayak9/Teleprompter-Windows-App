@@ -7,6 +7,12 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from teleprompter_app.utils.app_resources import (
+    DEFAULT_APP_SETTINGS_FILE,
+    USER_APP_SETTINGS_FILE,
+    load_default_settings,
+)
+
 
 class SubtitleTimingMode(str, Enum):
     MANUAL = "manual"   # human-driven (keys)
@@ -167,19 +173,28 @@ class AppSettings:
 
 
 class ConfigManager:
-    """Load and save settings in the user's profile directory."""
+    """Load tracked defaults and overlay ignored per-user JSON settings."""
 
     def __init__(self, path: Path | None = None) -> None:
-        self.path = path or Path.home() / ".ai_teleprompter" / "settings.json"
+        self.path = path or USER_APP_SETTINGS_FILE
+        self.default_path = DEFAULT_APP_SETTINGS_FILE
+        self.legacy_path = Path.home() / ".ai_teleprompter" / "settings.json"
 
     def load(self) -> AppSettings:
-        if not self.path.exists():
-            return AppSettings()
+        data: dict[str, Any] = load_default_settings()
+        user_path = self.path
+        # Read the old profile only when the new ignored file has not been
+        # created, so existing installations keep their preferences once.
+        if not user_path.exists() and self.path == USER_APP_SETTINGS_FILE and self.legacy_path.exists():
+            user_path = self.legacy_path
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            return AppSettings.from_dict(data)
+            if user_path.exists():
+                overrides = json.loads(user_path.read_text(encoding="utf-8"))
+                if isinstance(overrides, dict):
+                    data.update(overrides)
         except (OSError, json.JSONDecodeError, TypeError, ValueError):
-            return AppSettings()
+            pass
+        return AppSettings.from_dict(data)
 
     def save(self, settings: AppSettings) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
