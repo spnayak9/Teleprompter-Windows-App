@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication, QScrollArea
 from teleprompter_app.app import TeleprompterController
 from teleprompter_app.system_profile import SystemProfile, VideoEncoderProfile
 from teleprompter_app.ui.main_window import MainWindow
-from teleprompter_app.ui_config import ConfigDialog
+from teleprompter_app.ui_config import ConfigDialog, modern_video_containers
 
 
 class ConfigDialogLayoutTests(unittest.TestCase):
@@ -42,6 +42,13 @@ class ConfigDialogLayoutTests(unittest.TestCase):
         self.assertLessEqual(dialog.height(), dialog.screen().availableGeometry().height())
 
         dialog.close()
+
+    def test_container_choices_are_modern_video_formats(self):
+        choices = modern_video_containers(("3gp", "mcc", "mp3", "mkv", "mp4"))
+
+        self.assertEqual(choices, ("mkv", "mp4"))
+        self.assertNotIn("3gp", choices)
+        self.assertNotIn("mp3", choices)
 
     def test_native_profile_loads_recording_encoders_without_changing_backend(self):
         native = SystemProfile(

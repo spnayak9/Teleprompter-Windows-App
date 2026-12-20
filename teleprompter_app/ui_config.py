@@ -32,6 +32,28 @@ from teleprompter_app.utils.app_resources import load_labels
 logger = logging.getLogger(__name__)
 
 
+# FFmpeg exposes hundreds of muxers, including checksum, subtitle, device,
+# and legacy mobile formats.  The output container field is for the video
+# stream, so only contemporary video containers belong in that selector.
+MODERN_VIDEO_CONTAINERS = ("mkv", "mp4", "mov", "webm")
+
+
+def modern_video_containers(profile_containers: object) -> tuple[str, ...]:
+    """Return usable modern video containers from the probed capabilities."""
+
+    available = {
+        str(value).strip().lower().lstrip(".")
+        for value in (profile_containers or ())
+        if str(value).strip()
+    }
+    filtered = tuple(
+        container for container in MODERN_VIDEO_CONTAINERS if container in available
+    )
+    # A partially populated probe should never leave the dialog without a
+    # valid choice; MKV/MP4 are supported by the recording pipeline.
+    return filtered or MODERN_VIDEO_CONTAINERS[:2]
+
+
 class ShortcutLineEdit(QLineEdit):
     """A line edit that records the next key sequence pressed."""
 
@@ -574,7 +596,14 @@ class ConfigDialog(QDialog):
         self.recording_sample_rate.currentIndexChanged.connect(self._on_recording_rate_changed)
         self.recording_bit_depth.currentIndexChanged.connect(self._on_recording_bit_depth_changed)
 
-        form.addRow(self.labels.get("container", "Container"), self.container)
+        self.container.setToolTip(
+            "Video container for recordings. Audio format is selected separately "
+            "with Audio Codec (MP3, AAC, FLAC, or WAV)."
+        )
+        form.addRow(
+            self.labels.get("video_container", self.labels.get("container", "Video container")),
+            self.container,
+        )
         form.addRow(self.labels.get("output_directory", "Output directory"), self.output_dir)
         form.addRow("", browse)
         form.addRow(self.labels.get("audio_sample_rate", "Audio Sample Rate"), self.recording_sample_rate)
@@ -942,8 +971,8 @@ class ConfigDialog(QDialog):
                             item.setEnabled(False)
                             item.setToolTip(enc.failure_reason)
 
-        for muxer in self.system_profile.containers:
-            self.container.addItem(muxer, muxer)
+        for container in modern_video_containers(self.system_profile.containers):
+            self.container.addItem(container.upper(), container)
 
         self._on_camera_changed()
         # Set initial preset description
