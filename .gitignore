@@ -5,4 +5,8 @@ __pycache__/
 /settings/user settings/
 /settings/project settings/
 /native/build*/
+/build/
+/dist/
+/packaging/
+/assets/app_icon.ico
 full_system_profile.txt

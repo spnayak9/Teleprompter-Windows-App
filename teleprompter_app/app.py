@@ -240,13 +240,23 @@ class TeleprompterController(QObject):
             self.apply_settings({"output_dir": directory})
 
     def _open_project_browser(self) -> None:
-        """Switch projects without restarting the discovered device backend."""
+        """Close the editor window, choose a project, then reopen the editor."""
+        # Create the dialog before closing the main window.  This keeps Qt's
+        # quit-on-last-window-closed behavior from terminating the application
+        # while the project chooser is being displayed.
         dialog = ProjectBrowserDialog(
-            ProjectStore(), self.settings, self.settings_manager, self.window
+            ProjectStore(), self.settings, self.settings_manager
         )
+        self.window.close()
         if dialog.exec() == QDialog.DialogCode.Accepted and dialog.selected_project_path:
             self.apply_settings({"output_dir": dialog.selected_project_path})
             self.window.set_project_name(dialog.selected_project_path)
+            self.window.show()
+            self.window.raise_()
+            self.window.activateWindow()
+        else:
+            # Keep the application usable if the project dialog is cancelled.
+            self.window.show()
 
     def _update_preview_state(self):
         """Apply current preview mode from settings."""

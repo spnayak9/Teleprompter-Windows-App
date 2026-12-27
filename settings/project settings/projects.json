@@ -2,11 +2,11 @@
   "parent_directory": "C:\\Offline Documents\\Video Projects",
   "projects": [
     {
-      "id": "my-first-project-1797783007294",
-      "name": "my first project",
-      "slug": "my-first-project",
-      "path": "C:\\Offline Documents\\Video Projects\\my-first-project",
-      "created_at": "2026-12-20T16:10:07.294154+00:00"
+      "id": "mypro-1798384322949",
+      "name": "mypro",
+      "slug": "mypro",
+      "path": "C:\\Offline Documents\\Video Projects\\mypro",
+      "created_at": "2026-12-27T15:12:02.949550+00:00"
     }
   ],
   "trash": [
@@ -17,6 +17,14 @@
       "path": "C:\\Offline Documents\\Video Projects\\my-first-project",
       "created_at": "2026-12-20T15:18:28.538498+00:00",
       "trashed_at": "2026-12-20T15:32:15.026123+00:00"
+    },
+    {
+      "id": "my-first-project-1797783007294",
+      "name": "my first project",
+      "slug": "my-first-project",
+      "path": "C:\\Offline Documents\\Video Projects\\my-first-project",
+      "created_at": "2026-12-20T16:10:07.294154+00:00",
+      "trashed_at": "2026-12-27T15:11:21.094319+00:00"
     }
   ]
 }

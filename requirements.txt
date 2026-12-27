@@ -28,3 +28,6 @@ pywin32
 orjson
 
 audioop-lts; python_version >= "3.13"
+
+# Windows packaging
+pyinstaller>=6.0

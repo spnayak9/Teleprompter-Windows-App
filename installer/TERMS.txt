@@ -1,0 +1,7 @@
+Selfprompter Desktop — Installation Terms
+
+By installing this application, you agree to use it lawfully and accept that it
+is provided on an “as-is” basis. You are responsible for any recordings,
+models, media tools, and other content you add. Third-party components retain
+their own licenses; see the project documentation and bundled notices for
+details. The installer does not transmit recordings or personal data.

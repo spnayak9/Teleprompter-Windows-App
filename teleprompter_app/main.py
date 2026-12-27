@@ -6,6 +6,7 @@ import logging
 import sys
 from pathlib import Path
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 if __package__ in {None, ""}:
@@ -34,6 +35,15 @@ def main() -> int:
     qt_app = QApplication(sys.argv)
     qt_app.setApplicationName("AI Teleprompter with Real-Time Speech Highlighting")
     qt_app.setOrganizationName("Teleprompter App")
+    # Use the bundled brand mark for the taskbar, title bar, and shortcuts.
+    icon_candidates = (
+        Path(__file__).resolve().parents[1] / "assets" / "app_icon.svg",
+        Path(sys.executable).resolve().parent / "assets" / "app_icon.svg",
+    )
+    for icon_path in icon_candidates:
+        if icon_path.exists():
+            qt_app.setWindowIcon(QIcon(str(icon_path)))
+            break
 
     config = ConfigManager()
     settings = config.load()
