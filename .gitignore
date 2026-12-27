@@ -9,4 +9,5 @@ __pycache__/
 /dist/
 /packaging/
 /assets/app_icon.ico
+/evidence/logs/raw/
 full_system_profile.txt
